@@ -539,73 +539,17 @@ export default function App() {
           } 
         />
 
-        {/* Module Routes */}
-        <Route
-          path="/ensino"
-          element={
-            <ProtectedRoute>
-              <Ensino />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ensino/index.php"
-          element={
-            <ProtectedRoute>
-              <Ensino />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ensino/micro-credenciais"
-          element={
-            <ProtectedRoute>
-              <MicroCredenciais />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/ensino/micro-credenciais.php"
-          element={
-            <ProtectedRoute>
-              <MicroCredenciais />
-            </ProtectedRoute>
-          }
-        />
+        {/* Module Routes - Public Institutional Modules */}
+        <Route path="/ensino" element={<Ensino />} />
+        <Route path="/ensino/index.php" element={<Ensino />} />
+        <Route path="/ensino/micro-credenciais" element={<MicroCredenciais />} />
+        <Route path="/ensino/micro-credenciais.php" element={<MicroCredenciais />} />
 
-        <Route
-          path="/extensao"
-          element={
-            <ProtectedRoute>
-              <Extensao />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/extensao/index.php"
-          element={
-            <ProtectedRoute>
-              <Extensao />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/extensao" element={<Extensao />} />
+        <Route path="/extensao/index.php" element={<Extensao />} />
 
-        <Route
-          path="/investigacao"
-          element={
-            <ProtectedRoute>
-              <Investigacao />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/investigacao/index.php"
-          element={
-            <ProtectedRoute>
-              <Investigacao />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/investigacao" element={<Investigacao />} />
+        <Route path="/investigacao/index.php" element={<Investigacao />} />
 
         <Route
           path="/grupo-de-estudos"
@@ -690,23 +634,9 @@ export default function App() {
           }
         />
 
-        {/* Tecnologia e Inovacao Routes */}
-        <Route
-          path="/tecnologia-inovacao"
-          element={
-            <ProtectedRoute>
-              <TecnologiaInovacao />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/tecnologia-inovacao/index.php"
-          element={
-            <ProtectedRoute>
-              <TecnologiaInovacao />
-            </ProtectedRoute>
-          }
-        />
+        {/* Tecnologia e Inovacao Routes - Public Institutional Module */}
+        <Route path="/tecnologia-inovacao" element={<TecnologiaInovacao />} />
+        <Route path="/tecnologia-inovacao/index.php" element={<TecnologiaInovacao />} />
 
         {/* Ambiente Virtual e Aprendizagem (AVA) Aliases */}
         <Route

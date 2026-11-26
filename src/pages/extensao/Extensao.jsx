@@ -28,6 +28,34 @@ function resolveLogo(c) {
   return null;
 }
 
+// ── Resolução aprimorada de logótipos para projetos de extensão ─────────────
+export const LOGO_PRESETS_EXTENSAO = [
+  { label: 'CRC (Direito)', url: '/assets/img/extensao/logo-crc.jpg' },
+  { label: 'CUM (Saúde/Clínica)', url: '/assets/img/extensao/logo-clinica-universitaria.jpg' },
+  { label: 'CETODEH (Terapia)', url: '/assets/img/extensao/logo-cetodeh.jpg' },
+  { label: 'CPE (Empresarial)', url: '/assets/img/extensao/logo-cpe.jpg' },
+];
+
+function resolveProjectLogo(p, centros = []) {
+  if (p.logo_url) return p.logo_url;
+  if (p.imagem_url) return p.imagem_url;
+  const pCenter = String(p.centro_id || '').toLowerCase().trim();
+  const centro = centros.find(c => {
+    const cSlug = String(c.slug || '').toLowerCase().trim();
+    const cSigla = String(c.sigla || '').toLowerCase().trim();
+    const cId = String(c.id || c._id || '').toLowerCase().trim();
+    return cSlug === pCenter || cSigla === pCenter || cId === pCenter;
+  });
+  if (centro) {
+    return resolveLogo(centro);
+  }
+  if (pCenter.includes('crc') || pCenter.includes('conflito') || pCenter.includes('direito')) return LOGOS_CENTROS.CRC;
+  if (pCenter.includes('cpe') || pCenter.includes('empresa') || pCenter.includes('gestao')) return LOGOS_CENTROS.CPE;
+  if (pCenter.includes('cetodeh') || pCenter.includes('terapia') || pCenter.includes('habilidade')) return LOGOS_CENTROS.CETODEH;
+  if (pCenter.includes('clinica') || pCenter.includes('medico') || pCenter.includes('saude') || pCenter.includes('cmu')) return LOGOS_CENTROS['CUM-ISPOTEC'];
+  return null;
+}
+
 // ── Cores por centro (fallback por sigla) ─────────────────────────────────────
 const CENTRO_CORES = {
   CRC:    { cor: '#dc2626', corBg: '#fef2f2', corBorder: '#fecaca' },
@@ -332,7 +360,14 @@ function CentroCard({ c, projetos, canEdit, canDelete, onViewProjects, onDelete,
 }
 
 export default function Extensao() {
-  const { canAdd, canEdit, canDelete } = useAuth();
+  const { user, canAdd, canEdit, canDelete, isAdmin, isAuthenticated } = useAuth();
+  const canAdminManage = Boolean(
+    isAdmin || (user && (user.tipo === 'admin' || user.tipo === 'especialista' || user.isAdmin))
+  );
+  const canUserAdd = Boolean(isAuthenticated && (canAdminManage || canAdd));
+  const canUserEdit = Boolean(isAuthenticated && (canAdminManage || canEdit));
+  const canUserDelete = Boolean(isAuthenticated && (canAdminManage || canDelete));
+
   const [searchParams, setSearchParams] = useSearchParams();
   const currentTab = searchParams.get('tab') || 'centros';
   const selectedCenterId = searchParams.get('center') || 'all';
@@ -341,7 +376,13 @@ export default function Extensao() {
   const [projetos, setProjetos] = useState([]);
   const [parceiros, setParceiros] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [editCentro, setEditCentro] = useState(null);
+
+  // Edit Modals State
+  const [editingCentro, setEditingCentro] = useState(null);
+  const [editingProjeto, setEditingProjeto] = useState(null);
+  const [editingParceiro, setEditingParceiro] = useState(null);
+  const [editFile, setEditFile] = useState(null);
+  const [feedback, setFeedback] = useState(null);
 
   const [showAddCentro, setShowAddCentro] = useState(false);
   const [showAddProjectFor, setShowAddProjectFor] = useState(null);
@@ -351,8 +392,13 @@ export default function Extensao() {
   const [submitting, setSubmitting] = useState(false);
 
   const [novoCentro, setNovoCentro] = useState({ slug: '', nome: '', sigla: '', curso: '', area: '', descricao: '', coordenador: '', logo_url: '', email: '', localizacao: '', servicos: '' });
-  const [novoProjeto, setNovoProjeto] = useState({ titulo: '', descricao: '', impacto: '', estado: 'Em Curso', dataInicio: '2025' });
+  const [novoProjeto, setNovoProjeto] = useState({ titulo: '', descricao: '', impacto: '', estado: 'Em Curso', dataInicio: '2025', logo_url: '' });
   const [novoParceiro, setNovoParceiro] = useState({ nome: '', tipo: '', contribuicao: '', logoIcon: '🤝' });
+
+  const showNotification = (msg, type = 'success') => {
+    setFeedback({ msg, type });
+    setTimeout(() => setFeedback(null), 4000);
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -411,12 +457,36 @@ export default function Extensao() {
         slug,
         servicos: servicosArr,
       });
-      alert('Registo criado com sucesso.');
+      showNotification('Centro de práticas criado com sucesso.', 'success');
       setCentros([...centros, saved]);
       setNovoCentro({ slug: '', nome: '', sigla: '', curso: '', area: '', descricao: '', coordenador: '', logo_url: '', email: '', localizacao: '', servicos: '' });
       setShowAddCentro(false);
     } catch (err) {
-      alert(err.message || 'Erro ao criar centro.');
+      showNotification(err.message || 'Erro ao criar centro.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveEditCentro = async (e) => {
+    e.preventDefault();
+    if (!editingCentro) return;
+    setSubmitting(true);
+    try {
+      const cId = editingCentro.id || editingCentro._id;
+      const servicosArr = typeof editingCentro.servicos === 'string'
+        ? editingCentro.servicos.split(',').map(s => s.trim()).filter(Boolean)
+        : (editingCentro.servicos || []);
+
+      const updated = await extensaoService.updateCentro(cId, {
+        ...editingCentro,
+        servicos: servicosArr,
+      });
+      setCentros(centros.map(c => ((c.id === cId || c._id === cId) ? updated : c)));
+      setEditingCentro(null);
+      showNotification('Centro atualizado com sucesso.', 'success');
+    } catch (err) {
+      showNotification(err.message || 'Erro ao atualizar centro.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -427,13 +497,13 @@ export default function Extensao() {
     try {
       const ok = await extensaoService.deleteCentro(id);
       if (ok) {
-        alert('Registo eliminado com sucesso.');
+        showNotification('Centro eliminado com sucesso.', 'success');
         setCentros(centros.filter(c => (c.id !== id && c._id !== id)));
       } else {
-        alert('Não foi possível eliminar o registo.');
+        showNotification('Não foi possível eliminar o registo.', 'error');
       }
-    } catch (err) {
-      alert('Não foi possível eliminar o registo.');
+    } catch {
+      showNotification('Não foi possível eliminar o registo.', 'error');
     }
   };
 
@@ -448,37 +518,57 @@ export default function Extensao() {
         const uploaded = await extensaoService.uploadAnexo(file);
         anexoData = { anexo_url: uploaded.url, anexo_nome: uploaded.nome };
       }
+
+      // Se logo_url não foi definido manualmente, resolve o logotipo do centro
+      let finalLogo = novoProjeto.logo_url;
+      if (!finalLogo && centroId && centroId !== 'all') {
+        const targetCentro = centros.find(c => c.slug === centroId || c.id === centroId || c._id === centroId);
+        if (targetCentro) {
+          finalLogo = resolveLogo(targetCentro);
+        }
+      }
+
       const saved = await extensaoService.createProjeto({
         ...novoProjeto,
-        centro_id: centroId,
+        logo_url: finalLogo || undefined,
+        centro_id: centroId && centroId !== 'all' ? centroId : 'geral',
         ...anexoData,
       });
-      alert('Registo criado com sucesso.');
+      showNotification('Projeto comunitário criado com sucesso.', 'success');
       setProjetos([saved, ...projetos]);
-      setNovoProjeto({ titulo: '', descricao: '', impacto: '', estado: 'Em Curso', dataInicio: '2025' });
+      setNovoProjeto({ titulo: '', descricao: '', impacto: '', estado: 'Em Curso', dataInicio: '2025', logo_url: '' });
       setFile(null);
       setShowAddProjectFor(null);
     } catch (err) {
-      alert(err.message || 'Erro ao criar projeto.');
+      showNotification(err.message || 'Erro ao criar projeto.', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleEditProject = async (proj) => {
-    const newTitle = window.prompt('Editar título do projeto:', proj.titulo);
-    if (!newTitle) return;
-    const newDesc = window.prompt('Editar descrição:', proj.descricao) || proj.descricao;
+  const handleSaveEditProjeto = async (e) => {
+    e.preventDefault();
+    if (!editingProjeto) return;
+    setSubmitting(true);
     try {
-      const updated = await extensaoService.updateProjeto(proj.id || proj._id, {
-        ...proj,
-        titulo: newTitle,
-        descricao: newDesc,
+      const pId = editingProjeto.id || editingProjeto._id;
+      let anexoData = {};
+      if (editFile) {
+        const uploaded = await extensaoService.uploadAnexo(editFile);
+        anexoData = { anexo_url: uploaded.url, anexo_nome: uploaded.nome };
+      }
+      const updated = await extensaoService.updateProjeto(pId, {
+        ...editingProjeto,
+        ...anexoData,
       });
-      alert('Registo actualizado com sucesso.');
-      setProjetos(projetos.map(p => (p.id === proj.id || p._id === proj._id) ? updated : p));
+      setProjetos(projetos.map(p => ((p.id === pId || p._id === pId) ? updated : p)));
+      setEditingProjeto(null);
+      setEditFile(null);
+      showNotification('Projeto comunitário atualizado com sucesso.', 'success');
     } catch (err) {
-      alert('Não foi possível actualizar o registo.');
+      showNotification(err.message || 'Erro ao atualizar projeto.', 'error');
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -487,13 +577,13 @@ export default function Extensao() {
     try {
       const ok = await extensaoService.deleteProjeto(projId);
       if (ok) {
-        alert('Registo eliminado com sucesso.');
+        showNotification('Projeto comunitário eliminado com sucesso.', 'success');
         setProjetos(projetos.filter(p => (p.id !== projId && p._id !== projId)));
       } else {
-        alert('Não foi possível eliminar o registo.');
+        showNotification('Não foi possível eliminar o registo.', 'error');
       }
-    } catch (err) {
-      alert('Não foi possível eliminar o registo.');
+    } catch {
+      showNotification('Não foi possível eliminar o registo.', 'error');
     }
   };
 
@@ -510,16 +600,42 @@ export default function Extensao() {
       }
       const saved = await extensaoService.createParceiro({
         ...novoParceiro,
-        centro_id: centroId,
+        centro_id: centroId && centroId !== 'all' ? centroId : 'geral',
         ...anexoData,
       });
-      alert('Registo criado com sucesso.');
+      showNotification('Parceiro institucional adicionado com sucesso.', 'success');
       setParceiros([saved, ...parceiros]);
       setNovoParceiro({ nome: '', tipo: '', contribuicao: '', logoIcon: '🤝' });
       setFile(null);
       setShowAddPartnerFor(null);
     } catch (err) {
-      alert(err.message || 'Erro ao adicionar parceiro.');
+      showNotification(err.message || 'Erro ao adicionar parceiro.', 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveEditParceiro = async (e) => {
+    e.preventDefault();
+    if (!editingParceiro) return;
+    setSubmitting(true);
+    try {
+      const parcId = editingParceiro.id || editingParceiro._id;
+      let anexoData = {};
+      if (editFile) {
+        const uploaded = await extensaoService.uploadAnexo(editFile);
+        anexoData = { anexo_url: uploaded.url, anexo_nome: uploaded.nome };
+      }
+      const updated = await extensaoService.updateParceiro(parcId, {
+        ...editingParceiro,
+        ...anexoData,
+      });
+      setParceiros(parceiros.map(p => ((p.id === parcId || p._id === parcId) ? updated : p)));
+      setEditingParceiro(null);
+      setEditFile(null);
+      showNotification('Parceiro institucional atualizado com sucesso.', 'success');
+    } catch (err) {
+      showNotification(err.message || 'Erro ao atualizar parceiro.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -530,13 +646,13 @@ export default function Extensao() {
     try {
       const ok = await extensaoService.deleteParceiro(partnerId);
       if (ok) {
-        alert('Registo eliminado com sucesso.');
+        showNotification('Parceiro eliminado com sucesso.', 'success');
         setParceiros(parceiros.filter(p => (p.id !== partnerId && p._id !== partnerId)));
       } else {
-        alert('Não foi possível eliminar o registo.');
+        showNotification('Não foi possível eliminar o registo.', 'error');
       }
-    } catch (err) {
-      alert('Não foi possível eliminar o registo.');
+    } catch {
+      showNotification('Não foi possível eliminar o registo.', 'error');
     }
   };
 
@@ -638,19 +754,85 @@ export default function Extensao() {
         .centro-card-footer { padding: 1rem 1.5rem; background: #f8fafc; border-top: 1px solid #f1f5f9; }
 
         .projects-grid {
-          display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-          gap: 1.25rem;
+          display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+          gap: 1.35rem;
         }
         .project-card {
-          background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
-          padding: 1.25rem; display: flex; flex-direction: column; justify-content: space-between;
+          background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px;
+          padding: 1.35rem; display: flex; flex-direction: column; justify-content: space-between;
+          box-shadow: 0 4px 10px rgba(0,0,0,0.04); transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .project-card:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.08); }
+        .project-logo-box {
+          width: 58px; height: 58px; border-radius: 12px;
+          background: #ffffff; border: 1.5px solid #e2e8f0;
+          box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+          display: flex; align-items: center; justify-content: center;
+          overflow: hidden; flex-shrink: 0; padding: 4px;
+        }
+        .project-logo-img {
+          width: 100%; height: 100%; object-fit: contain;
+          transition: transform 0.2s ease;
+        }
+        .project-card:hover .project-logo-img {
+          transform: scale(1.06);
+        }
+        .project-logo-fallback {
+          width: 100%; height: 100%; display: flex;
+          align-items: center; justify-content: center;
+          font-size: 1.65rem; background: #f8fafc; border-radius: 8px;
         }
         .project-title { font-size: 1rem; font-weight: 700; color: #1e293b; margin: 0 0 0.45rem; }
-        .project-desc { font-size: 0.85rem; color: #64748b; line-height: 1.5; margin-bottom: 0.85rem; }
+        .project-desc { font-size: 0.85rem; color: #64748b; line-height: 1.55; margin-bottom: 0.85rem; }
         .project-impact {
           background: #ecfdf5; border: 1px solid #d1fae5; color: #065f46;
           border-radius: 6px; padding: 0.45rem 0.65rem; font-size: 0.78rem; font-weight: 600; margin-bottom: 0.75rem;
         }
+
+        .ext-modal-backdrop {
+          position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+          background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(4px);
+          display: flex; align-items: center; justify-content: center;
+          z-index: 1000; padding: 1.25rem;
+        }
+        .ext-modal-card {
+          background: #ffffff; border-radius: 14px; width: 100%; max-width: 640px;
+          max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.25);
+          display: flex; flex-direction: column; animation: modalFadeIn 0.2s ease-out;
+        }
+        @keyframes modalFadeIn {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .ext-modal-header {
+          padding: 1.25rem 1.5rem; border-bottom: 1px solid #e2e8f0;
+          display: flex; justify-content: space-between; align-items: center;
+          background: #f8fafc;
+        }
+        .ext-modal-body {
+          padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem;
+        }
+        .ext-modal-footer {
+          padding: 1rem 1.5rem; border-top: 1px solid #e2e8f0; background: #f8fafc;
+          display: flex; justify-content: flex-end; gap: 0.75rem;
+        }
+        .preset-badge-btn {
+          padding: 0.25rem 0.6rem; border-radius: 6px; font-size: 0.75rem;
+          font-weight: 600; border: 1px solid #cbd5e1; background: #fff;
+          color: #334155; cursor: pointer; transition: all 0.15s;
+        }
+        .preset-badge-btn:hover {
+          background: #059669; color: #fff; border-color: #059669;
+        }
+        .ext-toast-banner {
+          position: fixed; top: 1.5rem; right: 1.5rem; z-index: 1100;
+          padding: 0.85rem 1.25rem; border-radius: 10px; font-size: 0.88rem;
+          font-weight: 600; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15);
+          display: flex; align-items: center; gap: 0.5rem;
+          animation: modalFadeIn 0.2s ease-out;
+        }
+        .toast-success { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+        .toast-error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
 
         .partners-grid {
           display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
@@ -713,20 +895,27 @@ export default function Extensao() {
           })}
         </div>
 
+        {feedback && (
+          <div className={`ext-toast-banner ${feedback.type === 'error' ? 'toast-error' : 'toast-success'}`}>
+            <span>{feedback.type === 'error' ? '⚠️' : '✅'}</span>
+            <span>{feedback.msg}</span>
+          </div>
+        )}
+
         {loading ? (
           <div style={{ textAlign: 'center', padding: '3.5rem', color: '#64748b' }}>A carregar dados da extensão universitária...</div>
         ) : currentTab === 'centros' ? (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Centros de Práticas Registados</h2>
-              {canAdd && (
+              {canUserAdd && (
                 <button className="btn-add-action-green" onClick={() => setShowAddCentro(!showAddCentro)}>
                   {showAddCentro ? '✕ Cancelar' : '+ Adicionar Centro'}
                 </button>
               )}
             </div>
 
-            {canAdd && showAddCentro && (
+            {canUserAdd && showAddCentro && (
               <form className="ext-inline-form" onSubmit={handleAddCentro}>
                 <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#047857' }}>Novo Centro de Práticas</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
@@ -762,7 +951,22 @@ export default function Extensao() {
                     onChange={e => setNovoCentro({ ...novoCentro, coordenador: e.target.value })}
                   />
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#334155' }}>Logótipo do Centro:</label>
+                    <div style={{ display: 'flex', gap: '0.3rem' }}>
+                      {LOGO_PRESETS_EXTENSAO.map(preset => (
+                        <button
+                          key={preset.url}
+                          type="button"
+                          className="preset-badge-btn"
+                          onClick={() => setNovoCentro({ ...novoCentro, logo_url: preset.url })}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <input
                     type="text"
                     className="ext-input"
@@ -770,12 +974,21 @@ export default function Extensao() {
                     value={novoCentro.logo_url}
                     onChange={e => setNovoCentro({ ...novoCentro, logo_url: e.target.value })}
                   />
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
                   <input
                     type="text"
                     className="ext-input"
                     placeholder="Email de contacto"
                     value={novoCentro.email}
                     onChange={e => setNovoCentro({ ...novoCentro, email: e.target.value })}
+                  />
+                  <input
+                    type="text"
+                    className="ext-input"
+                    placeholder="Localização no campus"
+                    value={novoCentro.localizacao}
+                    onChange={e => setNovoCentro({ ...novoCentro, localizacao: e.target.value })}
                   />
                 </div>
                 <input
@@ -801,7 +1014,7 @@ export default function Extensao() {
             )}
 
             {filteredCentros.length === 0 ? (
-              <EmptyState canAdd={canAdd} onAdd={() => setShowAddCentro(true)} btnText="+ Adicionar Centro" />
+              <EmptyState canAdd={canUserAdd} onAdd={() => setShowAddCentro(true)} btnText="+ Adicionar Centro" />
             ) : (
               <div className="centros-grid">
                 {filteredCentros.map(c => {
@@ -812,20 +1025,15 @@ export default function Extensao() {
                       key={cId}
                       c={c}
                       projetos={projetos}
-                      canEdit={canEdit}
-                      canDelete={canDelete}
+                      canEdit={canUserEdit}
+                      canDelete={canUserDelete}
                       onViewProjects={(id) => setTab('projetos', id)}
                       onDelete={handleDeleteCentro}
                       onEdit={(centro) => {
-                        const novoNome = window.prompt('Editar nome do centro:', centro.nome);
-                        if (!novoNome) return;
-                        const novaDesc = window.prompt('Editar descrição:', centro.descricao) || centro.descricao;
-                        extensaoService.updateCentro(cRealId, { ...centro, nome: novoNome, descricao: novaDesc })
-                          .then(updated => {
-                            setCentros(centros.map(item => (item.id === cRealId || item._id === cRealId) ? updated : item));
-                            alert('Centro atualizado com sucesso.');
-                          })
-                          .catch(() => alert('Erro ao atualizar centro.'));
+                        setEditingCentro({
+                          ...centro,
+                          servicos: Array.isArray(centro.servicos) ? centro.servicos.join(', ') : (centro.servicos || '')
+                        });
                       }}
                     />
                   );
@@ -837,14 +1045,14 @@ export default function Extensao() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Projetos Comunitários de Extensão</h2>
-              {canAdd && (
+              {canUserAdd && (
                 <button className="btn-add-action-green" onClick={() => setShowAddProjectFor(selectedCenterId)}>
                   + Adicionar Projeto Comunitário
                 </button>
               )}
             </div>
 
-            {canAdd && showAddProjectFor && (
+            {canUserAdd && showAddProjectFor && (
               <form className="ext-inline-form" onSubmit={(e) => handleAddProject(showAddProjectFor, e)}>
                 <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#047857' }}>Novo Projeto Comunitário</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
@@ -864,6 +1072,62 @@ export default function Extensao() {
                     onChange={e => setNovoProjeto({ ...novoProjeto, impacto: e.target.value })}
                   />
                 </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '0.2rem' }}>
+                      Estado do Projeto:
+                    </label>
+                    <select
+                      className="ext-input"
+                      value={novoProjeto.estado}
+                      onChange={e => setNovoProjeto({ ...novoProjeto, estado: e.target.value })}
+                    >
+                      <option value="Em Curso">Em Curso</option>
+                      <option value="Concluído">Concluído</option>
+                      <option value="Planeamento">Planeamento</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '0.2rem' }}>
+                      Ano / Data de Início:
+                    </label>
+                    <input
+                      type="text"
+                      className="ext-input"
+                      placeholder="Ex: 2025"
+                      value={novoProjeto.dataInicio}
+                      onChange={e => setNovoProjeto({ ...novoProjeto, dataInicio: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                    <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#334155' }}>
+                      🖼️ Logótipo do Projeto (Opcional - selecione um preset ou insira URL):
+                    </label>
+                    <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                      {LOGO_PRESETS_EXTENSAO.map(preset => (
+                        <button
+                          key={preset.url}
+                          type="button"
+                          className="preset-badge-btn"
+                          onClick={() => setNovoProjeto({ ...novoProjeto, logo_url: preset.url })}
+                        >
+                          {preset.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="text"
+                    className="ext-input"
+                    placeholder="URL do Logótipo (ex: /assets/img/extensao/logo-crc.jpg)"
+                    value={novoProjeto.logo_url}
+                    onChange={e => setNovoProjeto({ ...novoProjeto, logo_url: e.target.value })}
+                  />
+                </div>
+
                 <textarea
                   className="ext-input"
                   rows="2"
@@ -895,30 +1159,91 @@ export default function Extensao() {
             )}
 
             {projetos.length === 0 ? (
-              <EmptyState canAdd={canAdd} onAdd={() => setShowAddProjectFor(selectedCenterId)} btnText="+ Adicionar Projeto" />
+              <EmptyState canAdd={canUserAdd} onAdd={() => setShowAddProjectFor(selectedCenterId)} btnText="+ Adicionar Projeto" />
             ) : (
               <div className="projects-grid">
                 {projetos.map(p => {
                   const pId = p.id || p._id;
+                  const projectLogo = resolveProjectLogo(p, centros);
+                  const centroObj = centros.find(c => {
+                    const cSlug = String(c.slug || '').toLowerCase().trim();
+                    const cSigla = String(c.sigla || '').toLowerCase().trim();
+                    const pCenter = String(p.centro_id || '').toLowerCase().trim();
+                    const cId = String(c.id || c._id || '').toLowerCase().trim();
+                    return cSlug === pCenter || cSigla === pCenter || cId === pCenter;
+                  });
+                  const centroColors = centroObj ? getCentroColors(centroObj) : { cor: '#059669', corBg: '#ecfdf5', corBorder: '#a7f3d0' };
+
                   return (
                     <div key={pId} className="project-card">
                       <div>
-                        <h4 className="project-title">{p.titulo}</h4>
+                        {/* Header com Logótipo Oficial Aprimorado e Identificação do Centro */}
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.9rem', marginBottom: '0.85rem' }}>
+                          <div className="project-logo-box">
+                            {projectLogo ? (
+                              <img
+                                src={projectLogo}
+                                alt={p.titulo}
+                                className="project-logo-img"
+                                onError={(e) => {
+                                  e.target.style.display = 'none';
+                                  if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
+                                }}
+                              />
+                            ) : null}
+                            <div className="project-logo-fallback" style={{ display: projectLogo ? 'none' : 'flex' }}>
+                              {centroObj?.icone || '📋'}
+                            </div>
+                          </div>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                              {centroObj && (
+                                <span style={{
+                                  display: 'inline-block',
+                                  fontSize: '0.7rem',
+                                  fontWeight: 800,
+                                  color: centroColors.cor,
+                                  background: centroColors.corBg,
+                                  border: `1px solid ${centroColors.corBorder}`,
+                                  borderRadius: '12px',
+                                  padding: '0.15rem 0.55rem',
+                                  letterSpacing: '0.3px'
+                                }}>
+                                  {centroObj.sigla || centroObj.nome}
+                                </span>
+                              )}
+                              <span style={{
+                                fontSize: '0.7rem',
+                                fontWeight: 700,
+                                color: p.estado === 'Concluído' ? '#0369a1' : '#047857',
+                                background: p.estado === 'Concluído' ? '#e0f2fe' : '#dcfce7',
+                                padding: '0.15rem 0.55rem',
+                                borderRadius: '12px',
+                              }}>
+                                ● {p.estado || 'Em Curso'}
+                              </span>
+                            </div>
+                            <h4 className="project-title" style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#1e293b', lineHeight: 1.35 }}>
+                              {p.titulo}
+                            </h4>
+                          </div>
+                        </div>
+
                         <p className="project-desc">{p.descricao}</p>
                         {p.impacto && <div className="project-impact">🎯 {p.impacto}</div>}
-                        <div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>
-                          📅 {p.dataInicio || '2025'} &nbsp;|&nbsp; 🟢 {p.estado || 'Em Curso'}
+                        <div style={{ fontSize: '0.78rem', color: '#64748b', fontWeight: 500, margin: '0.4rem 0' }}>
+                          📅 Início: <strong style={{ color: '#334155' }}>{p.dataInicio || '2025'}</strong>
                         </div>
                         <AttachmentBadge url={p.anexo_url} nome={p.anexo_nome} />
                       </div>
-                      {(canEdit || canDelete) && (
+                      {(canUserEdit || canUserDelete) && (
                         <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', marginTop: '0.75rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.5rem' }}>
-                          {canEdit && (
-                            <button className="btn-edit-action" onClick={() => handleEditProject(p)}>
+                          {canUserEdit && (
+                            <button className="btn-edit-action" onClick={() => setEditingProjeto(p)}>
                               ✏️ Editar
                             </button>
                           )}
-                          {canDelete && (
+                          {canUserDelete && (
                             <button className="btn-del-action" onClick={() => handleDeleteProject(pId)}>
                               🗑️ Eliminar
                             </button>
@@ -935,14 +1260,14 @@ export default function Extensao() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#1e293b', margin: 0 }}>Rede de Parceiros Institucionais</h2>
-              {canAdd && (
+              {canUserAdd && (
                 <button className="btn-add-action-green" onClick={() => setShowAddPartnerFor(selectedCenterId)}>
                   + Adicionar Parceiro
                 </button>
               )}
             </div>
 
-            {canAdd && showAddPartnerFor && (
+            {canUserAdd && showAddPartnerFor && (
               <form className="ext-inline-form" onSubmit={(e) => handleAddPartner(showAddPartnerFor, e)}>
                 <h3 style={{ margin: 0, fontSize: '0.95rem', color: '#047857' }}>Novo Parceiro</h3>
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
@@ -993,7 +1318,7 @@ export default function Extensao() {
             )}
 
             {parceiros.length === 0 ? (
-              <EmptyState canAdd={canAdd} onAdd={() => setShowAddPartnerFor(selectedCenterId)} btnText="+ Adicionar Parceiro" />
+              <EmptyState canAdd={canUserAdd} onAdd={() => setShowAddPartnerFor(selectedCenterId)} btnText="+ Adicionar Parceiro" />
             ) : (
               <div className="partners-grid">
                 {parceiros.map(parc => {
@@ -1006,11 +1331,18 @@ export default function Extensao() {
                         <span style={{ fontSize: '0.78rem', color: '#059669', fontWeight: 600 }}>{parc.tipo}</span>
                         <p style={{ fontSize: '0.84rem', color: '#64748b', margin: '0.4rem 0' }}>{parc.contribuicao}</p>
                         <AttachmentBadge url={parc.anexo_url} nome={parc.anexo_nome} />
-                        {canDelete && (
-                          <div style={{ marginTop: '0.5rem', textAlign: 'right' }}>
-                            <button className="btn-del-action" onClick={() => handleDeletePartner(parcId)}>
-                              🗑️ Eliminar
-                            </button>
+                        {(canUserEdit || canUserDelete) && (
+                          <div style={{ marginTop: '0.65rem', display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', borderTop: '1px solid #f1f5f9', paddingTop: '0.45rem' }}>
+                            {canUserEdit && (
+                              <button className="btn-edit-action" onClick={() => setEditingParceiro(parc)}>
+                                ✏️ Editar
+                              </button>
+                            )}
+                            {canUserDelete && (
+                              <button className="btn-del-action" onClick={() => handleDeletePartner(parcId)}>
+                                🗑️ Eliminar
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1019,6 +1351,474 @@ export default function Extensao() {
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* ── MODAL DE EDIÇÃO: CENTRO DE PRÁTICAS ─────────────────────── */}
+        {editingCentro && (
+          <div className="ext-modal-backdrop" onClick={() => setEditingCentro(null)}>
+            <div className="ext-modal-card" onClick={e => e.stopPropagation()}>
+              <div className="ext-modal-header">
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                  ✏️ Editar Centro de Práticas
+                </h3>
+                <button
+                  onClick={() => setEditingCentro(null)}
+                  style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#64748b' }}
+                >
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleSaveEditCentro}>
+                <div className="ext-modal-body">
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Nome do Centro *
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.nome || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, nome: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Sigla
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.sigla || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, sigla: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Curso Associado
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.curso || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, curso: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Área de Atuação
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.area || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, area: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Coordenador
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.coordenador || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, coordenador: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Contacto Telefónico
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.contacto || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, contacto: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Email
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.email || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, email: e.target.value })}
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Localização no Campus
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingCentro.localizacao || ''}
+                        onChange={e => setEditingCentro({ ...editingCentro, localizacao: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+                        🖼️ URL do Logótipo:
+                      </label>
+                      <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                        {LOGO_PRESETS_EXTENSAO.map(preset => (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            className="preset-badge-btn"
+                            onClick={() => setEditingCentro({ ...editingCentro, logo_url: preset.url })}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      className="ext-input"
+                      value={editingCentro.logo_url || ''}
+                      onChange={e => setEditingCentro({ ...editingCentro, logo_url: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      Serviços &amp; Práticas (separados por vírgula)
+                    </label>
+                    <input
+                      type="text"
+                      className="ext-input"
+                      value={editingCentro.servicos || ''}
+                      onChange={e => setEditingCentro({ ...editingCentro, servicos: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      Descrição Completa (Missão, Visão e Metodologia)
+                    </label>
+                    <textarea
+                      className="ext-input"
+                      rows="4"
+                      value={editingCentro.descricao || ''}
+                      onChange={e => setEditingCentro({ ...editingCentro, descricao: e.target.value })}
+                    />
+                  </div>
+                </div>
+                <div className="ext-modal-footer">
+                  <button type="button" className="btn-edit-action" onClick={() => setEditingCentro(null)}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn-add-action-green" disabled={submitting}>
+                    {submitting ? 'A guardar...' : 'Guardar Alterações'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ── MODAL DE EDIÇÃO: PROJETO COMUNITÁRIO ─────────────────────── */}
+        {editingProjeto && (
+          <div className="ext-modal-backdrop" onClick={() => setEditingProjeto(null)}>
+            <div className="ext-modal-card" onClick={e => e.stopPropagation()}>
+              <div className="ext-modal-header">
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                  ✏️ Editar Projeto Comunitário
+                </h3>
+                <button
+                  onClick={() => setEditingProjeto(null)}
+                  style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#64748b' }}
+                >
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleSaveEditProjeto}>
+                <div className="ext-modal-body">
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      Título do Projeto *
+                    </label>
+                    <input
+                      type="text"
+                      className="ext-input"
+                      value={editingProjeto.titulo || ''}
+                      onChange={e => setEditingProjeto({ ...editingProjeto, titulo: e.target.value })}
+                      required
+                    />
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Centro de Práticas Associado
+                      </label>
+                      <select
+                        className="ext-input"
+                        value={editingProjeto.centro_id || ''}
+                        onChange={e => setEditingProjeto({ ...editingProjeto, centro_id: e.target.value })}
+                      >
+                        <option value="geral">Geral / Sem centro específico</option>
+                        {centros.map(c => {
+                          const cId = c.slug || c.id || c._id;
+                          return (
+                            <option key={cId} value={cId}>
+                              {c.sigla ? `[${c.sigla}] ` : ''}{c.nome}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Impacto / Alcance
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        placeholder="Ex: 500 munícipes beneficiados"
+                        value={editingProjeto.impacto || ''}
+                        onChange={e => setEditingProjeto({ ...editingProjeto, impacto: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Estado do Projeto
+                      </label>
+                      <select
+                        className="ext-input"
+                        value={editingProjeto.estado || 'Em Curso'}
+                        onChange={e => setEditingProjeto({ ...editingProjeto, estado: e.target.value })}
+                      >
+                        <option value="Em Curso">Em Curso</option>
+                        <option value="Concluído">Concluído</option>
+                        <option value="Planeamento">Planeamento</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Ano / Data de Início
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        placeholder="Ex: 2025"
+                        value={editingProjeto.dataInicio || ''}
+                        onChange={e => setEditingProjeto({ ...editingProjeto, dataInicio: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                      <label style={{ fontSize: '0.78rem', fontWeight: 700, color: '#334155' }}>
+                        🖼️ Logótipo do Projeto (URL ou Preset):
+                      </label>
+                      <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                        {LOGO_PRESETS_EXTENSAO.map(preset => (
+                          <button
+                            key={preset.url}
+                            type="button"
+                            className="preset-badge-btn"
+                            onClick={() => setEditingProjeto({ ...editingProjeto, logo_url: preset.url })}
+                          >
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      className="ext-input"
+                      placeholder="Ex: /assets/img/extensao/logo-crc.jpg"
+                      value={editingProjeto.logo_url || ''}
+                      onChange={e => setEditingProjeto({ ...editingProjeto, logo_url: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      Descrição da Ação Comunitária
+                    </label>
+                    <textarea
+                      className="ext-input"
+                      rows="3"
+                      value={editingProjeto.descricao || ''}
+                      onChange={e => setEditingProjeto({ ...editingProjeto, descricao: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      📎 Substituir Documento / Relatório (opcional)
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png"
+                      onChange={e => setEditFile(e.target.files[0])}
+                      style={{ fontSize: '0.82rem' }}
+                    />
+                    {editFile && <span style={{ marginLeft: '0.5rem', fontSize: '0.8rem', color: '#059669' }}>✓ {editFile.name}</span>}
+                    {editingProjeto.anexo_url && !editFile && (
+                      <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: '#64748b' }}>
+                        Ficheiro atual: {editingProjeto.anexo_nome || 'Documento associado'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="ext-modal-footer">
+                  <button type="button" className="btn-edit-action" onClick={() => setEditingProjeto(null)}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn-add-action-green" disabled={submitting}>
+                    {submitting ? 'A guardar...' : 'Guardar Alterações'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* ── MODAL DE EDIÇÃO: PARCEIRO INSTITUCIONAL ─────────────────── */}
+        {editingParceiro && (
+          <div className="ext-modal-backdrop" onClick={() => setEditingParceiro(null)}>
+            <div className="ext-modal-card" onClick={e => e.stopPropagation()}>
+              <div className="ext-modal-header">
+                <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 800, color: '#0f172a' }}>
+                  ✏️ Editar Parceiro Institucional
+                </h3>
+                <button
+                  onClick={() => setEditingParceiro(null)}
+                  style={{ background: 'transparent', border: 'none', fontSize: '1.2rem', cursor: 'pointer', color: '#64748b' }}
+                >
+                  ✕
+                </button>
+              </div>
+              <form onSubmit={handleSaveEditParceiro}>
+                <div className="ext-modal-body">
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Nome da Entidade Parceira *
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingParceiro.nome || ''}
+                        onChange={e => setEditingParceiro({ ...editingParceiro, nome: e.target.value })}
+                        required
+                      />
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Tipo
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        placeholder="Ex: Hospital, ONG, Empresa"
+                        value={editingParceiro.tipo || ''}
+                        onChange={e => setEditingParceiro({ ...editingParceiro, tipo: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.75rem' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Centro de Práticas Associado
+                      </label>
+                      <select
+                        className="ext-input"
+                        value={editingParceiro.centro_id || ''}
+                        onChange={e => setEditingParceiro({ ...editingParceiro, centro_id: e.target.value })}
+                      >
+                        <option value="geral">Geral / Toda a Extensão</option>
+                        {centros.map(c => {
+                          const cId = c.slug || c.id || c._id;
+                          return (
+                            <option key={cId} value={cId}>
+                              {c.sigla ? `[${c.sigla}] ` : ''}{c.nome}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                        Ícone Representativo
+                      </label>
+                      <input
+                        type="text"
+                        className="ext-input"
+                        value={editingParceiro.logoIcon || '🤝'}
+                        onChange={e => setEditingParceiro({ ...editingParceiro, logoIcon: e.target.value })}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      Contribuição / Cooperação Institucional
+                    </label>
+                    <textarea
+                      className="ext-input"
+                      rows="3"
+                      value={editingParceiro.contribuicao || ''}
+                      onChange={e => setEditingParceiro({ ...editingParceiro, contribuicao: e.target.value })}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 700, color: '#334155', marginBottom: '0.2rem' }}>
+                      📎 Substituir Protocolo / Acordo (opcional)
+                    </label>
+                    <input
+                      type="file"
+                      accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png"
+                      onChange={e => setEditFile(e.target.files[0])}
+                      style={{ fontSize: '0.82rem' }}
+                    />
+                    {editFile && <span style={{ marginLeft: '0.5rem', fontSize: '0.8rem', color: '#059669' }}>✓ {editFile.name}</span>}
+                    {editingParceiro.anexo_url && !editFile && (
+                      <div style={{ marginTop: '0.25rem', fontSize: '0.75rem', color: '#64748b' }}>
+                        Ficheiro atual: {editingParceiro.anexo_nome || 'Protocolo associado'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="ext-modal-footer">
+                  <button type="button" className="btn-edit-action" onClick={() => setEditingParceiro(null)}>
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn-add-action-green" disabled={submitting}>
+                    {submitting ? 'A guardar...' : 'Guardar Alterações'}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
         )}
       </div>
