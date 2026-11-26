@@ -75,7 +75,7 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
             overflow: 'hidden',
             border: '1px solid #e2e8f0',
             background: '#f8fafc',
-            maxHeight: '170px',
+            maxHeight: '260px',
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
@@ -83,11 +83,11 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
         >
           <img
             src={fullUrl}
-            alt={cleanName}
+            alt="Imagem"
             style={{
               width: '100%',
-              maxHeight: '170px',
-              objectFit: 'cover',
+              maxHeight: '260px',
+              objectFit: 'contain',
               display: 'block',
               cursor: 'pointer',
               transition: 'transform 0.2s',
@@ -108,30 +108,17 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
               color: '#64748b',
             }}
           >
-            <span>🖼️</span> <span>{cleanName}</span>
+            <span>🖼️</span> <span>Fotografia</span>
           </div>
         </div>
         <div
           style={{
             marginTop: '0.35rem',
             display: 'flex',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
             alignItems: 'center',
           }}
         >
-          <span
-            style={{
-              fontSize: '0.74rem',
-              color: '#64748b',
-              fontWeight: 500,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              maxWidth: '70%',
-            }}
-          >
-            {cleanName}
-          </span>
           <a
             href={fullUrl}
             target="_blank"
@@ -141,9 +128,12 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
               color: primaryColor,
               fontWeight: 600,
               textDecoration: 'none',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.25rem',
             }}
           >
-            Ver imagem ↗
+            🔍 Ver em tamanho real ↗
           </a>
         </div>
       </div>

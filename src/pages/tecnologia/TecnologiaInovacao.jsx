@@ -2,7 +2,439 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { tecnologiaInovacaoService } from '../../services/tecnologiaInovacaoService';
-import AttachmentDisplay from '../../components/AttachmentDisplay';
+import { getFileUrl } from '../../services/api';
+import AttachmentDisplay, { isImageUrl } from '../../components/AttachmentDisplay';
+
+// Helper to extract and normalize all images of an item without duplicates
+function getItemImages(item) {
+  if (!item) return [];
+  const list = [];
+  const seen = new Set();
+
+  const add = (url, nome = '', legenda = '') => {
+    if (!url || typeof url !== 'string') return;
+    const cleanUrl = url.trim();
+    if (!cleanUrl || seen.has(cleanUrl)) return;
+    seen.add(cleanUrl);
+    list.push({ url: cleanUrl, nome, legenda });
+  };
+
+  if (Array.isArray(item.imagens)) {
+    item.imagens.forEach((img) => {
+      if (typeof img === 'string') add(img);
+      else if (img && img.url) add(img.url, img.nome, img.legenda);
+    });
+  }
+  if (item.imagem_url) {
+    add(item.imagem_url);
+  }
+  if (item.anexo_url && isImageUrl(item.anexo_url, item.anexo_nome)) {
+    add(item.anexo_url, item.anexo_nome);
+  }
+
+  return list;
+}
+
+/**
+ * Gallery viewer for a single card in Tecnologia & Inovação.
+ * Provides contain-fit, full view without cuts, responsive height,
+ * carousel/thumbnail navigation when multiple photos exist, and lightbox trigger.
+ * Absolutely NEVER displays technical filenames (e.g. sala.jpeg) in public labels.
+ */
+function TecGallery({ images, onOpenLightbox }) {
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  if (!images || images.length === 0) return null;
+
+  // Safeguard index
+  const safeIndex = activeIndex < images.length ? activeIndex : 0;
+  const currentImg = images[safeIndex] || images[0];
+  const fullUrl = getFileUrl(currentImg.url);
+
+  const handlePrev = (e) => {
+    e.stopPropagation();
+    setActiveIndex((prev) => (prev > 0 ? prev - 1 : images.length - 1));
+  };
+
+  const handleNext = (e) => {
+    e.stopPropagation();
+    setActiveIndex((prev) => (prev < images.length - 1 ? prev + 1 : 0));
+  };
+
+  return (
+    <div style={{ marginTop: '0.9rem', marginBottom: '0.9rem' }}>
+      {/* Main Image Viewport */}
+      <div
+        style={{
+          position: 'relative',
+          borderRadius: '12px',
+          overflow: 'hidden',
+          backgroundColor: '#0f172a',
+          height: '270px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+          border: '1px solid #1e293b',
+          boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
+        }}
+        onClick={() => onOpenLightbox(images, safeIndex)}
+        title="Clique para ampliar em ecrã inteiro sem cortes"
+      >
+        <img
+          src={fullUrl}
+          alt={currentImg.legenda || 'Fotografia da iniciativa'}
+          style={{
+            maxWidth: '100%',
+            maxHeight: '100%',
+            width: 'auto',
+            height: 'auto',
+            objectFit: 'contain',
+            display: 'block',
+            transition: 'opacity 0.2s',
+          }}
+          loading="lazy"
+        />
+
+        {/* Zoom Hint */}
+        <div
+          style={{
+            position: 'absolute',
+            bottom: '10px',
+            right: '10px',
+            background: 'rgba(15, 23, 42, 0.78)',
+            color: '#fff',
+            padding: '4px 10px',
+            borderRadius: '20px',
+            fontSize: '0.74rem',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '4px',
+            pointerEvents: 'none',
+            zIndex: 3,
+          }}
+        >
+          <span>🔍</span> <span>Ampliar</span>
+        </div>
+
+        {/* Carousel controls if multiple images */}
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={handlePrev}
+              style={{
+                position: 'absolute',
+                left: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'rgba(15, 23, 42, 0.75)',
+                color: '#fff',
+                border: 'none',
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.95rem',
+                zIndex: 4,
+                transition: 'background 0.15s',
+              }}
+              title="Fotografia anterior"
+              aria-label="Fotografia anterior"
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              onClick={handleNext}
+              style={{
+                position: 'absolute',
+                right: '10px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'rgba(15, 23, 42, 0.75)',
+                color: '#fff',
+                border: 'none',
+                width: '34px',
+                height: '34px',
+                borderRadius: '50%',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '0.95rem',
+                zIndex: 4,
+                transition: 'background 0.15s',
+              }}
+              title="Fotografia seguinte"
+              aria-label="Fotografia seguinte"
+            >
+              ▶
+            </button>
+            <div
+              style={{
+                position: 'absolute',
+                top: '10px',
+                left: '10px',
+                background: 'rgba(15, 23, 42, 0.75)',
+                color: '#fff',
+                padding: '3px 10px',
+                borderRadius: '12px',
+                fontSize: '0.74rem',
+                fontWeight: 600,
+                backdropFilter: 'blur(4px)',
+                zIndex: 3,
+              }}
+            >
+              📷 {safeIndex + 1} / {images.length}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* User Caption (only if intentional text, never raw file names) */}
+      {currentImg.legenda && (
+        <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#64748b', fontStyle: 'italic', textAlign: 'center' }}>
+          {currentImg.legenda}
+        </div>
+      )}
+
+      {/* Thumbnails strip */}
+      {images.length > 1 && (
+        <div
+          style={{
+            display: 'flex',
+            gap: '8px',
+            marginTop: '8px',
+            overflowX: 'auto',
+            paddingBottom: '4px',
+          }}
+        >
+          {images.map((img, idx) => {
+            const thumbUrl = getFileUrl(img.url);
+            const isSelected = idx === safeIndex;
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setActiveIndex(idx)}
+                style={{
+                  border: isSelected ? '2px solid #0055a4' : '1px solid #cbd5e1',
+                  borderRadius: '6px',
+                  padding: 0,
+                  width: '56px',
+                  height: '46px',
+                  overflow: 'hidden',
+                  background: '#0f172a',
+                  cursor: 'pointer',
+                  flexShrink: 0,
+                  opacity: isSelected ? 1 : 0.65,
+                  transition: 'opacity 0.2s, border 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title={`Ver foto ${idx + 1}`}
+              >
+                <img
+                  src={thumbUrl}
+                  alt=""
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Lightbox modal for enlarged HD view without cuts,
+ * keyboard controls (Esc, Left, Right) and responsive layout.
+ */
+function TecLightbox({ lightboxData, onClose, onPrev, onNext }) {
+  useEffect(() => {
+    if (!lightboxData) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && lightboxData.images.length > 1) {
+        onPrev();
+      } else if (e.key === 'ArrowRight' && lightboxData.images.length > 1) {
+        onNext();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxData, onClose, onPrev, onNext]);
+
+  if (!lightboxData) return null;
+  const { images, index } = lightboxData;
+  const currentImg = images[index] || images[0];
+  const fullUrl = getFileUrl(currentImg.url);
+
+  return (
+    <div
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(15, 23, 42, 0.94)',
+        backdropFilter: 'blur(8px)',
+        zIndex: 9999,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1rem',
+      }}
+      onClick={onClose}
+    >
+      {/* Top Header */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '16px',
+          left: '20px',
+          right: '20px',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          color: '#fff',
+          zIndex: 10,
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <span style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: 600 }}>
+          {images.length > 1 ? `Fotografia ${index + 1} de ${images.length}` : 'Visualização da Fotografia'}
+        </span>
+        <button
+          type="button"
+          onClick={onClose}
+          style={{
+            background: 'rgba(255, 255, 255, 0.15)',
+            border: 'none',
+            color: '#fff',
+            fontSize: '1.2rem',
+            width: '38px',
+            height: '38px',
+            borderRadius: '50%',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            transition: 'background 0.2s',
+          }}
+          title="Fechar (Esc)"
+        >
+          ✕
+        </button>
+      </div>
+
+      {/* Main Image */}
+      <div
+        style={{
+          position: 'relative',
+          maxWidth: '92vw',
+          maxHeight: '84vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <img
+          src={fullUrl}
+          alt={currentImg.legenda || 'Fotografia em ecrã inteiro'}
+          style={{
+            maxWidth: '92vw',
+            maxHeight: '82vh',
+            objectFit: 'contain',
+            borderRadius: '8px',
+            boxShadow: '0 10px 40px rgba(0,0,0,0.6)',
+            display: 'block',
+          }}
+        />
+
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={onPrev}
+              style={{
+                position: 'fixed',
+                left: '20px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'rgba(255, 255, 255, 0.2)',
+                color: '#fff',
+                border: 'none',
+                width: '46px',
+                height: '46px',
+                borderRadius: '50%',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.25rem',
+                backdropFilter: 'blur(4px)',
+                zIndex: 10,
+              }}
+              title="Anterior (Seta Esquerda)"
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              onClick={onNext}
+              style={{
+                position: 'fixed',
+                right: '20px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                background: 'rgba(255, 255, 255, 0.2)',
+                color: '#fff',
+                border: 'none',
+                width: '46px',
+                height: '46px',
+                borderRadius: '50%',
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.25rem',
+                backdropFilter: 'blur(4px)',
+                zIndex: 10,
+              }}
+              title="Seguinte (Seta Direita)"
+            >
+              ▶
+            </button>
+          </>
+        )}
+      </div>
+
+      {currentImg.legenda && (
+        <div
+          style={{
+            marginTop: '1rem',
+            color: '#e2e8f0',
+            fontSize: '0.9rem',
+            maxWidth: '800px',
+            textAlign: 'center',
+          }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          {currentImg.legenda}
+        </div>
+      )}
+    </div>
+  );
+}
 
 const SECTIONS = [
   { key: 'projectos_tecnologicos', label: 'Projectos Tecnológicos', icon: '💻', desc: 'Iniciativas tecnológicas, investigação aplicada e desenvolvimento de software/hardware.' },
@@ -59,6 +491,33 @@ export default function TecnologiaInovacao() {
   });
 
   const [selectedFile, setSelectedFile] = useState(null);
+  const [selectedDocFile, setSelectedDocFile] = useState(null);
+  const [existingImages, setExistingImages] = useState([]);
+  const [selectedNewImages, setSelectedNewImages] = useState([]);
+  const [newImagePreviews, setNewImagePreviews] = useState([]);
+  const [uploadStatus, setUploadStatus] = useState('');
+  const [lightboxData, setLightboxData] = useState(null);
+
+  const handleOpenLightbox = (images, index) => {
+    setLightboxData({ images, index });
+  };
+  const handleCloseLightbox = () => {
+    setLightboxData(null);
+  };
+  const handlePrevLightbox = () => {
+    setLightboxData((prev) => {
+      if (!prev || !prev.images.length) return null;
+      const newIdx = prev.index > 0 ? prev.index - 1 : prev.images.length - 1;
+      return { ...prev, index: newIdx };
+    });
+  };
+  const handleNextLightbox = () => {
+    setLightboxData((prev) => {
+      if (!prev || !prev.images.length) return null;
+      const newIdx = prev.index < prev.images.length - 1 ? prev.index + 1 : 0;
+      return { ...prev, index: newIdx };
+    });
+  };
 
   const loadData = async () => {
     setLoading(true);
@@ -85,8 +544,40 @@ export default function TecnologiaInovacao() {
     setTimeout(() => setFeedback({ msg: '', tipo: '' }), 4000);
   };
 
+  const handleImageSelection = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    setSelectedNewImages((prev) => [...prev, ...files]);
+    const previews = files.map((f) => ({
+      file: f,
+      url: URL.createObjectURL(f),
+      name: f.name,
+    }));
+    setNewImagePreviews((prev) => [...prev, ...previews]);
+    e.target.value = '';
+  };
+
+  const handleRemoveNewImage = (idx) => {
+    setSelectedNewImages((prev) => prev.filter((_, i) => i !== idx));
+    setNewImagePreviews((prev) => {
+      const target = prev[idx];
+      if (target?.url) URL.revokeObjectURL(target.url);
+      return prev.filter((_, i) => i !== idx);
+    });
+  };
+
+  const handleRemoveExistingImage = (idx) => {
+    setExistingImages((prev) => prev.filter((_, i) => i !== idx));
+  };
+
   const openNewModal = () => {
     setEditingItem(null);
+    setExistingImages([]);
+    setSelectedNewImages([]);
+    setNewImagePreviews([]);
+    setSelectedDocFile(null);
+    setSelectedFile(null);
+    setUploadStatus('');
     setFormData({
       titulo: '',
       subtitulo: '',
@@ -114,18 +605,23 @@ export default function TecnologiaInovacao() {
       anexo_url: '',
       anexo_nome: '',
     });
-    setSelectedFile(null);
     setShowModal(true);
   };
 
   const openEditModal = (item) => {
     setEditingItem(item);
+    const itemImgs = getItemImages(item);
+    setExistingImages(itemImgs);
+    setSelectedNewImages([]);
+    setNewImagePreviews([]);
+    setSelectedDocFile(null);
+    setSelectedFile(null);
+    setUploadStatus('');
     setFormData({
       ...item,
       equipamentos_recursos: Array.isArray(item.equipamentos_recursos) ? item.equipamentos_recursos.join(', ') : (item.equipamentos_recursos || ''),
       actividades_praticas: Array.isArray(item.actividades_praticas) ? item.actividades_praticas.join(', ') : (item.actividades_praticas || ''),
     });
-    setSelectedFile(null);
     setShowModal(true);
   };
 
@@ -143,11 +639,37 @@ export default function TecnologiaInovacao() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
+    setUploadStatus('A preparar envio...');
     try {
+      // 1. Upload new images sequentially
+      const uploadedImages = [];
+      for (let i = 0; i < selectedNewImages.length; i++) {
+        const file = selectedNewImages[i];
+        setUploadStatus(`A carregar fotografia ${i + 1} de ${selectedNewImages.length}...`);
+        const uploadRes = await tecnologiaInovacaoService.uploadAnexo(file);
+        if (uploadRes && uploadRes.url) {
+          uploadedImages.push({
+            url: uploadRes.url,
+            nome: uploadRes.nome || file.name,
+            legenda: '',
+          });
+        }
+      }
+
+      const finalImagens = [...existingImages, ...uploadedImages];
+
+      // 2. Upload doc file if provided
       let anexoUrl = formData.anexo_url;
       let anexoNome = formData.anexo_nome;
-
-      if (selectedFile) {
+      if (selectedDocFile) {
+        setUploadStatus('A carregar documento anexo...');
+        const uploadRes = await tecnologiaInovacaoService.uploadAnexo(selectedDocFile);
+        if (uploadRes && uploadRes.url) {
+          anexoUrl = uploadRes.url;
+          anexoNome = uploadRes.nome || selectedDocFile.name;
+        }
+      } else if (selectedFile) {
+        setUploadStatus('A carregar ficheiro...');
         const uploadRes = await tecnologiaInovacaoService.uploadAnexo(selectedFile);
         if (uploadRes && uploadRes.url) {
           anexoUrl = uploadRes.url;
@@ -155,9 +677,12 @@ export default function TecnologiaInovacao() {
         }
       }
 
+      setUploadStatus('A guardar registo...');
       const payload = {
         ...formData,
         tipo_area: activeTab,
+        imagens: finalImagens,
+        imagem_url: finalImagens[0]?.url || '',
         anexo_url: anexoUrl,
         anexo_nome: anexoNome,
         equipamentos_recursos: typeof formData.equipamentos_recursos === 'string'
@@ -183,6 +708,7 @@ export default function TecnologiaInovacao() {
       showMsg('Erro ao guardar os dados.', 'erro');
     } finally {
       setSubmitting(false);
+      setUploadStatus('');
     }
   };
 
@@ -491,101 +1017,110 @@ export default function TecnologiaInovacao() {
             </div>
           ) : (
             <div>
-              {items.map((item) => (
-                <div key={item._id || item.id} className="tec-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
-                    <div style={{ flex: 1 }}>
-                      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
-                        <span className="tec-badge tec-badge-blue">{item.categoria || 'Geral'}</span>
-                        <span className="tec-badge tec-badge-green">{item.estado || 'Ativo'}</span>
-                        {item.tipo_solucao && <span className="tec-badge tec-badge-purple">{item.tipo_solucao}</span>}
-                      </div>
-                      <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem 0' }}>
-                        {item.titulo}
-                      </h3>
-                      {item.subtitulo && (
-                        <h4 style={{ fontSize: '0.92rem', fontWeight: 500, color: '#475569', margin: '0 0 0.6rem 0' }}>
-                          {item.subtitulo}
-                        </h4>
-                      )}
-                      <p style={{ color: '#334155', fontSize: '0.88rem', lineHeight: 1.5, margin: '0 0 0.8rem 0', whiteSpace: 'pre-line' }}>
-                        {item.descricao}
-                      </p>
-
-                      {/* Metadados Específicos */}
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem', fontSize: '0.82rem', color: '#64748b', background: '#f8fafc', padding: '0.8rem', borderRadius: '8px' }}>
-                        {item.responsaveis && <div>👤 <strong>Responsável:</strong> {item.responsaveis}</div>}
-                        {item.departamento && <div>🏛️ <strong>Dep.:</strong> {item.departamento}</div>}
-                        {item.prazos && <div>⏱️ <strong>Prazo:</strong> {item.prazos}</div>}
-                        {item.formador && <div>👨‍🏫 <strong>Formador:</strong> {item.formador}</div>}
-                        {item.carga_horaria && <div>⌛ <strong>Carga:</strong> {item.carga_horaria}</div>}
-                        {item.autores && <div>👥 <strong>Autores:</strong> {item.autores}</div>}
-                        {item.orientadores && <div>🧭 <strong>Orientador:</strong> {item.orientadores}</div>}
-                        {item.entidade_parceira && <div>🏢 <strong>Parceiro:</strong> {item.entidade_parceira}</div>}
-                        {item.data_limite && <div>📅 <strong>Data Limite:</strong> {item.data_limite}</div>}
-                      </div>
-
-                      {/* Links externos */}
-                      {(item.demo_url || item.repositorio_url || item.link_candidatura) && (
-                        <div style={{ display: 'flex', gap: '0.8rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
-                          {item.demo_url && (
-                            <a href={item.demo_url} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#0055a4', fontWeight: 600, textDecoration: 'none' }}>
-                              🌐 Ver Demonstração ↗
-                            </a>
-                          )}
-                          {item.repositorio_url && (
-                            <a href={item.repositorio_url} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#0f172a', fontWeight: 600, textDecoration: 'none' }}>
-                              💻 Repositório / Código ↗
-                            </a>
-                          )}
-                          {item.link_candidatura && (
-                            <a href={item.link_candidatura} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
-                              📝 Candidatura / Edital ↗
-                            </a>
-                          )}
+              {items.map((item) => {
+                const itemImages = getItemImages(item);
+                const isDoc = item.anexo_url && !isImageUrl(item.anexo_url, item.anexo_nome);
+                return (
+                  <div key={item._id || item.id} className="tec-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem' }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
+                          <span className="tec-badge tec-badge-blue">{item.categoria || 'Geral'}</span>
+                          <span className="tec-badge tec-badge-green">{item.estado || 'Ativo'}</span>
+                          {item.tipo_solucao && <span className="tec-badge tec-badge-purple">{item.tipo_solucao}</span>}
                         </div>
-                      )}
+                        <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#0f172a', margin: '0 0 0.4rem 0' }}>
+                          {item.titulo}
+                        </h3>
+                        {item.subtitulo && (
+                          <h4 style={{ fontSize: '0.92rem', fontWeight: 500, color: '#475569', margin: '0 0 0.6rem 0' }}>
+                            {item.subtitulo}
+                          </h4>
+                        )}
+                        <p style={{ color: '#334155', fontSize: '0.88rem', lineHeight: 1.5, margin: '0 0 0.8rem 0', whiteSpace: 'pre-line' }}>
+                          {item.descricao}
+                        </p>
 
-                      {/* Anexo de Documento */}
-                      {item.anexo_url && (
-                        <div style={{ marginTop: '0.8rem' }}>
-                          <AttachmentDisplay url={item.anexo_url} nome={item.anexo_nome || 'Documento Anexo'} primaryColor="#0055a4" />
+                        {/* Galeria de Fotografias (sem cortes, object-fit contain, carrossel + miniaturas, lightbox) */}
+                        {itemImages.length > 0 && (
+                          <TecGallery images={itemImages} onOpenLightbox={handleOpenLightbox} />
+                        )}
+
+                        {/* Metadados Específicos */}
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.6rem', fontSize: '0.82rem', color: '#64748b', background: '#f8fafc', padding: '0.8rem', borderRadius: '8px' }}>
+                          {item.responsaveis && <div>👤 <strong>Responsável:</strong> {item.responsaveis}</div>}
+                          {item.departamento && <div>🏛️ <strong>Dep.:</strong> {item.departamento}</div>}
+                          {item.prazos && <div>⏱️ <strong>Prazo:</strong> {item.prazos}</div>}
+                          {item.formador && <div>👨‍🏫 <strong>Formador:</strong> {item.formador}</div>}
+                          {item.carga_horaria && <div>⌛ <strong>Carga:</strong> {item.carga_horaria}</div>}
+                          {item.autores && <div>👥 <strong>Autores:</strong> {item.autores}</div>}
+                          {item.orientadores && <div>🧭 <strong>Orientador:</strong> {item.orientadores}</div>}
+                          {item.entidade_parceira && <div>🏢 <strong>Parceiro:</strong> {item.entidade_parceira}</div>}
+                          {item.data_limite && <div>📅 <strong>Data Limite:</strong> {item.data_limite}</div>}
+                        </div>
+
+                        {/* Links externos */}
+                        {(item.demo_url || item.repositorio_url || item.link_candidatura) && (
+                          <div style={{ display: 'flex', gap: '0.8rem', marginTop: '0.8rem', flexWrap: 'wrap' }}>
+                            {item.demo_url && (
+                              <a href={item.demo_url} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#0055a4', fontWeight: 600, textDecoration: 'none' }}>
+                                🌐 Ver Demonstração ↗
+                              </a>
+                            )}
+                            {item.repositorio_url && (
+                              <a href={item.repositorio_url} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#0f172a', fontWeight: 600, textDecoration: 'none' }}>
+                                💻 Repositório / Código ↗
+                              </a>
+                            )}
+                            {item.link_candidatura && (
+                              <a href={item.link_candidatura} target="_blank" rel="noreferrer" style={{ fontSize: '0.85rem', color: '#059669', fontWeight: 600, textDecoration: 'none' }}>
+                                📝 Candidatura / Edital ↗
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Anexo de Documento (apenas se for PDF / Doc / etc, sem duplicar fotos) */}
+                        {isDoc && (
+                          <div style={{ marginTop: '0.8rem' }}>
+                            <AttachmentDisplay url={item.anexo_url} nome={item.anexo_nome || 'Documento Anexo'} primaryColor="#0055a4" />
+                          </div>
+                        )}
+                      </div>
+
+                      {canManage && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                          <button
+                            type="button"
+                            className="tec-btn-secondary"
+                            onClick={() => openEditModal(item)}
+                            title="Editar"
+                          >
+                            ✏️ Editar
+                          </button>
+                          <button
+                            type="button"
+                            style={{
+                              background: '#fee2e2',
+                              color: '#991b1b',
+                              border: '1px solid #fecaca',
+                              borderRadius: '8px',
+                              padding: '0.45rem 0.8rem',
+                              fontSize: '0.82rem',
+                              cursor: 'pointer',
+                              fontWeight: 600,
+                            }}
+                            onClick={() => handleDelete(item._id || item.id)}
+                            title="Eliminar"
+                          >
+                            🗑️ Eliminar
+                          </button>
                         </div>
                       )}
                     </div>
-
-                    {canManage && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-                        <button
-                          type="button"
-                          className="tec-btn-secondary"
-                          onClick={() => openEditModal(item)}
-                          title="Editar"
-                        >
-                          ✏️ Editar
-                        </button>
-                        <button
-                          type="button"
-                          style={{
-                            background: '#fee2e2',
-                            color: '#991b1b',
-                            border: '1px solid #fecaca',
-                            borderRadius: '8px',
-                            padding: '0.45rem 0.8rem',
-                            fontSize: '0.82rem',
-                            cursor: 'pointer',
-                            fontWeight: 600,
-                          }}
-                          onClick={() => handleDelete(item._id || item.id)}
-                          title="Eliminar"
-                        >
-                          🗑️ Eliminar
-                        </button>
-                      </div>
-                    )}
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>
@@ -820,21 +1355,163 @@ export default function TecnologiaInovacao() {
                 </>
               )}
 
-              {/* Upload de Ficheiro / Anexo */}
-              <div className="tec-form-group">
-                <label>Anexar Documento Técnico / PDF / Imagem</label>
+              {/* Gestão de Fotografias / Galeria (múltiplas imagens) */}
+              <div className="tec-form-group" style={{ background: '#f8fafc', padding: '1.1rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                <label style={{ fontSize: '0.88rem', fontWeight: 700, color: '#0f172a', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <span>📸</span> Fotografias da Iniciativa / Projecto (Carregamento Múltiplo)
+                </label>
+                <p style={{ fontSize: '0.8rem', color: '#64748b', margin: '0 0 0.8rem 0', lineHeight: 1.4 }}>
+                  Pode carregar várias fotografias de actividades, protótipos, demonstrações ou equipa. O sistema exibirá todas sem cortes, em proporção real com galeria e ampliação.
+                </p>
+
+                {/* Selecção de ficheiros de imagem */}
                 <input
                   type="file"
+                  multiple
+                  accept="image/jpeg,image/png,image/webp,image/gif"
                   className="tec-input"
-                  onChange={(e) => setSelectedFile(e.target.files[0])}
-                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.png,.jpg,.jpeg,.zip"
+                  onChange={handleImageSelection}
                 />
-                {formData.anexo_url && !selectedFile && (
-                  <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#059669' }}>
-                    Ficheiro actual: {formData.anexo_nome || formData.anexo_url}
+
+                {/* Fotografias já existentes no registo (Edição) */}
+                {existingImages.length > 0 && (
+                  <div style={{ marginTop: '0.9rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '0.45rem' }}>
+                      Fotografias actuais ({existingImages.length}):
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '8px' }}>
+                      {existingImages.map((img, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            position: 'relative',
+                            borderRadius: '8px',
+                            overflow: 'hidden',
+                            border: '1px solid #cbd5e1',
+                            background: '#0f172a',
+                            height: '85px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <img
+                            src={getFileUrl(img.url)}
+                            alt=""
+                            style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveExistingImage(idx)}
+                            style={{
+                              position: 'absolute',
+                              top: '4px',
+                              right: '4px',
+                              background: '#ef4444',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: '22px',
+                              height: '22px',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.75rem',
+                              fontWeight: 'bold',
+                              boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                            }}
+                            title="Remover esta foto"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Pré-visualização de novas fotos seleccionadas antes de guardar */}
+                {newImagePreviews.length > 0 && (
+                  <div style={{ marginTop: '0.9rem' }}>
+                    <div style={{ fontSize: '0.78rem', fontWeight: 600, color: '#059669', marginBottom: '0.45rem' }}>
+                      Novas fotografias seleccionadas ({newImagePreviews.length}):
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '8px' }}>
+                      {newImagePreviews.map((prev, idx) => (
+                        <div
+                          key={idx}
+                          style={{
+                            position: 'relative',
+                            borderRadius: '8px',
+                            overflow: 'hidden',
+                            border: '2px dashed #059669',
+                            background: '#0f172a',
+                            height: '85px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <img
+                            src={prev.url}
+                            alt=""
+                            style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewImage(idx)}
+                            style={{
+                              position: 'absolute',
+                              top: '4px',
+                              right: '4px',
+                              background: '#ef4444',
+                              color: '#fff',
+                              border: 'none',
+                              borderRadius: '50%',
+                              width: '22px',
+                              height: '22px',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '0.75rem',
+                              fontWeight: 'bold',
+                              boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                            }}
+                            title="Remover fotografia da selecção"
+                          >
+                            ✕
+                          </button>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
+
+              {/* Anexar Documento Técnico / PDF (Opcional) */}
+              <div className="tec-form-group">
+                <label>Anexar Documento Técnico / PDF / Ficheiro (Opcional)</label>
+                <input
+                  type="file"
+                  className="tec-input"
+                  onChange={(e) => setSelectedDocFile(e.target.files[0])}
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip"
+                />
+                {formData.anexo_url && !selectedDocFile && !isImageUrl(formData.anexo_url, formData.anexo_nome) && (
+                  <div style={{ marginTop: '0.4rem', fontSize: '0.8rem', color: '#059669' }}>
+                    Documento associado: {formData.anexo_nome || formData.anexo_url}
+                  </div>
+                )}
+              </div>
+
+              {/* Estado do envio se submetendo */}
+              {uploadStatus && (
+                <div style={{ fontSize: '0.82rem', color: '#0055a4', fontWeight: 600, margin: '0.5rem 0' }}>
+                  ⏳ {uploadStatus}
+                </div>
+              )}
 
               {/* Ações */}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.8rem', marginTop: '1.5rem' }}>
@@ -851,13 +1528,21 @@ export default function TecnologiaInovacao() {
                   className="tec-btn-primary"
                   disabled={submitting}
                 >
-                  {submitting ? 'A guardar...' : editingItem ? 'Actualizar' : 'Guardar Registo'}
+                  {submitting ? (uploadStatus || 'A guardar...') : editingItem ? 'Actualizar' : 'Guardar Registo'}
                 </button>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Lightbox / Modal de Ampliação de Fotografias */}
+      <TecLightbox
+        lightboxData={lightboxData}
+        onClose={handleCloseLightbox}
+        onPrev={handlePrevLightbox}
+        onNext={handleNextLightbox}
+      />
     </div>
   );
 }
