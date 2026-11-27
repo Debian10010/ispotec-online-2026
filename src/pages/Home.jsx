@@ -3,6 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useInstitution } from '../context/InstitutionContext';
 import TabelaCursosPropinasIspotec from '../components/TabelaCursosPropinasIspotec';
+import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
 
 export default function Home() {
   const { user, isAuthenticated } = useAuth();
@@ -340,8 +341,8 @@ export default function Home() {
               <p className="hero-subtitle">Plataforma de aprendizagem colaborativa do Instituto Superior Politécnico e de Tecnologias</p>
               
               <div className="hero-buttons">
-                <Link to="/pre-inscricao" className="hero-btn hero-btn-primary" style={{ background: 'linear-gradient(135deg, #0284c7, #0055a4)', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.4)' }}>
-                  📝 Pré-Inscrição 2027 →
+                <Link to="/calendario-academico" className="hero-btn hero-btn-primary" style={{ background: 'linear-gradient(135deg, #0284c7, #0055a4)', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.4)' }}>
+                  📅 Calendário Académico →
                 </Link>
                 <Link to="/consultar-candidatura" className="hero-btn hero-btn-secondary">
                   🔍 Consultar Candidatura
@@ -371,6 +372,116 @@ export default function Home() {
       </section>
 
       <div className="container" style={{ paddingTop: '2.5rem' }}>
+        {/* ============================================================ */}
+        {/* SECÇÃO: INFORMAÇÕES ACADÉMICAS — ANO LETIVO 2026             */}
+        {/* Visível apenas para visitantes não autenticados               */}
+        {/* ============================================================ */}
+        {!isAuthenticated && (
+          <section style={{ margin: '0 0 2.5rem 0' }}>
+            {/* Título da Secção */}
+            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+              <span style={{
+                fontSize: '0.78rem',
+                fontWeight: '700',
+                textTransform: 'uppercase',
+                letterSpacing: '1px',
+                color: '#0055a4',
+                background: '#dbeafe',
+                padding: '0.35rem 0.85rem',
+                borderRadius: '20px',
+                display: 'inline-block',
+                marginBottom: '0.6rem',
+              }}>
+                📅 Documento Oficial ISPOTEC
+              </span>
+              <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.4rem' }}>
+                Informações Académicas — Ano Lectivo 2026
+              </h2>
+              <p style={{ color: '#64748b', fontSize: '0.92rem', margin: '0 0 0.5rem' }}>
+                Calendário Académico Institucional 2026 do Instituto Superior Politécnico de Tecnologias (ISPOTEC)
+              </p>
+            </div>
+
+            {/* Cartões de Destaques Académicos */}
+            <div style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
+              gap: '1rem',
+              marginBottom: '2rem',
+            }}>
+              {DESTAQUES_ACADEMICOS.map((d) => (
+                <div
+                  key={d.id}
+                  style={{
+                    background: '#fff',
+                    border: `1px solid ${d.corFundo}`,
+                    borderLeft: `4px solid ${d.cor}`,
+                    borderRadius: '12px',
+                    padding: '1.1rem 1.25rem',
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '0.85rem',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
+                    transition: 'transform 0.2s, box-shadow 0.2s',
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 18px rgba(0,0,0,0.08)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.04)'; }}
+                >
+                  <div style={{
+                    width: '40px',
+                    height: '40px',
+                    background: d.corFundo,
+                    borderRadius: '10px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '1.2rem',
+                    flexShrink: 0,
+                  }}>
+                    {d.icone}
+                  </div>
+                  <div>
+                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem', marginBottom: '0.2rem', lineHeight: 1.3 }}>
+                      {d.titulo}
+                    </div>
+                    <div style={{ color: d.cor, fontWeight: 600, fontSize: '0.82rem' }}>
+                      📆 {d.data}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Botão de acesso ao calendário completo */}
+            <div style={{ textAlign: 'center', margin: '1.5rem 0' }}>
+              <Link
+                to="/calendario-academico"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.6rem',
+                  background: 'linear-gradient(135deg, #0055a4, #0284c7)',
+                  color: '#fff',
+                  padding: '0.9rem 2.2rem',
+                  borderRadius: '30px',
+                  textDecoration: 'none',
+                  fontWeight: 700,
+                  fontSize: '1rem',
+                  boxShadow: '0 6px 20px rgba(0,85,164,0.35)',
+                  transition: 'all 0.25s',
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 10px 28px rgba(0,85,164,0.45)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,85,164,0.35)'; }}
+              >
+                📅 CONSULTAR CALENDÁRIO COMPLETO →
+              </Link>
+              <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: '0.6rem' }}>
+                Acesso público · Sem necessidade de autenticação · Organizado por mês e semestre
+              </p>
+            </div>
+          </section>
+        )}
+
         {/* Tabela Oficial de Cursos e Propinas ISPOTEC (Inscrições 2027) - Visível apenas para visitantes */}
         {!isAuthenticated && <TabelaCursosPropinasIspotec />}
 

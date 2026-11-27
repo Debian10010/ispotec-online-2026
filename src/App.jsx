@@ -36,6 +36,7 @@ import IfoptecCursos from './pages/ifoptec/IfoptecCursos';
 import PreInscricao2027 from './pages/candidaturas/PreInscricao2027';
 import ConsultarCandidatura from './pages/candidaturas/ConsultarCandidatura';
 import GestaoPreInscricoes from './pages/dashboard/GestaoPreInscricoes';
+import CalendarioAcademico from './pages/CalendarioAcademico';
 
 export default function App() {
   return (
@@ -51,6 +52,11 @@ export default function App() {
         <Route path="/inscricao-2027" element={<PreInscricao2027 />} />
         <Route path="/consultar-candidatura" element={<ConsultarCandidatura />} />
         <Route path="/consultar-candidatura.php" element={<ConsultarCandidatura />} />
+
+        {/* Calendário Académico — Público, sem autenticação */}
+        <Route path="/calendario-academico" element={<CalendarioAcademico />} />
+        <Route path="/calendario-academico.php" element={<CalendarioAcademico />} />
+        <Route path="/calendario" element={<CalendarioAcademico />} />
 
         {/* IFOPTEC Multi-Institution Dedicated Routes */}
         <Route path="/ifoptec" element={<IfoptecHome />} />
