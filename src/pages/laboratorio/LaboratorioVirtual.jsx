@@ -1,6 +1,6 @@
 import React from 'react';
 
-const categories = [
+export const DIGITAL_LAB_CATEGORIES = [
   {
     id: 'health',
     title: '🏥 Saúde e Simulação Médica',
@@ -346,7 +346,7 @@ export default function LaboratorioVirtual() {
         </div>
 
         {/* Categorias e Plataformas */}
-        {categories.map((cat) => (
+        {DIGITAL_LAB_CATEGORIES.map((cat) => (
           <section key={cat.id} className="category-section">
             <div className="category-header">
               <h2 className="category-title">{cat.title}</h2>

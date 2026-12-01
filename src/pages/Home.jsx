@@ -2,6 +2,7 @@ import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
+import { DIGITAL_LAB_CATEGORIES } from './laboratorio/LaboratorioVirtual';
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
@@ -144,6 +145,92 @@ export default function Home() {
             color: #ffffff;
             transform: translateY(-2px);
             box-shadow: 0 8px 20px rgba(0, 85, 164, 0.32);
+        }
+
+        /* Digital Laboratories Section */
+        .digital-labs-section {
+            margin: 3rem 0 1rem;
+        }
+        .digital-labs-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+            gap: 1.25rem;
+        }
+        .digital-lab-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.35rem;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .digital-lab-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 10px 22px rgba(15, 23, 42, 0.08);
+            border-color: #cbd5e1;
+        }
+        .digital-lab-head {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+        .digital-lab-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 10px;
+            background: #ecfdf5;
+            border: 1px solid #a7f3d0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.35rem;
+            flex-shrink: 0;
+        }
+        .digital-lab-title {
+            font-size: 1.02rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0 0 0.2rem;
+            line-height: 1.25;
+        }
+        .digital-lab-tag {
+            display: inline-block;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: #065f46;
+            background: #d1fae5;
+            padding: 0.15rem 0.55rem;
+            border-radius: 999px;
+        }
+        .digital-lab-desc {
+            color: #475569;
+            font-size: 0.87rem;
+            line-height: 1.55;
+            margin: 0 0 1.1rem;
+        }
+        .digital-lab-link {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.45rem;
+            width: 100%;
+            padding: 0.65rem 1rem;
+            border-radius: 8px;
+            background: #0055a4;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 0.86rem;
+            font-weight: 600;
+            transition: background-color 0.2s ease, transform 0.2s ease;
+            box-sizing: border-box;
+        }
+        .digital-lab-link:hover {
+            background: #004080;
+            color: #ffffff;
         }
         
         /* Features Section */
@@ -473,6 +560,59 @@ export default function Home() {
                 <span>→</span>
               </div>
             </Link>
+          </div>
+        </section>
+
+        {/* Laboratórios Digitais Section */}
+        <section className="digital-labs-section" aria-labelledby="digital-labs-heading">
+          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+            <span style={{
+              fontSize: '0.78rem',
+              fontWeight: '700',
+              textTransform: 'uppercase',
+              letterSpacing: '1px',
+              color: '#065f46',
+              background: '#d1fae5',
+              padding: '0.35rem 0.85rem',
+              borderRadius: '20px',
+              display: 'inline-block',
+              marginBottom: '0.5rem'
+            }}>
+              Simulação &amp; Prática Virtual
+            </span>
+            <h2 id="digital-labs-heading" className="features-title" style={{ margin: '0 0 0.5rem 0' }}>
+              Laboratórios Digitais
+            </h2>
+            <p className="features-subtitle" style={{ margin: 0 }}>
+              Ambientes virtuais de simulação clínica, anatomia 3D, experimentação científica e realidade virtual
+            </p>
+          </div>
+
+          <div className="digital-labs-grid">
+            {DIGITAL_LAB_CATEGORIES.flatMap((cat) => cat.platforms).map((lab) => (
+              <div key={lab.name} className="digital-lab-card">
+                <div>
+                  <div className="digital-lab-head">
+                    <div className="digital-lab-icon">{lab.icon}</div>
+                    <div>
+                      <h3 className="digital-lab-title">{lab.name}</h3>
+                      <span className="digital-lab-tag">{lab.category}</span>
+                    </div>
+                  </div>
+                  <p className="digital-lab-desc">{lab.description}</p>
+                </div>
+
+                <a
+                  href={lab.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="digital-lab-link"
+                >
+                  <span>Aceder ao Laboratório</span>
+                  <span>↗</span>
+                </a>
+              </div>
+            ))}
           </div>
         </section>
 

@@ -54,15 +54,16 @@ export default function Sidebar({
           </div>
         </Link>
 
-        {/* Desktop Collapse Button */}
+        {/* Desktop Menu Toggle (Collapse / Expand) */}
         <button
           type="button"
           className="sidebar-collapse-btn"
           onClick={onToggleCollapse}
           title={isCollapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
           aria-label={isCollapsed ? 'Expandir barra lateral' : 'Recolher barra lateral'}
+          aria-expanded={!isCollapsed}
         >
-          {isCollapsed ? '»' : '«'}
+          ☰
         </button>
       </div>
 
