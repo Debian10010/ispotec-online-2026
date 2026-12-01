@@ -4,9 +4,10 @@ import { useAuth } from '../../context/AuthContext';
 import { userService } from '../../services/userService';
 import { groupService } from '../../services/groupService';
 import { postService } from '../../services/postService';
+import StudentMenuPanel from '../../components/StudentMenuPanel';
 
 export default function Dashboard() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, isEstudante } = useAuth();
   const [stats, setStats] = useState({
     usersAprovados: 0,
     usersPendentes: 0,
@@ -14,6 +15,7 @@ export default function Dashboard() {
     totalPosts: 0
   });
   const [myGroupsCount, setMyGroupsCount] = useState(0);
+  const [myGroupsList, setMyGroupsList] = useState([]);
   const [recentPosts, setRecentPosts] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -46,6 +48,7 @@ export default function Dashboard() {
           totalPosts: totalPosts || 0
         });
         setMyGroupsCount(myGroups.length || 0);
+        setMyGroupsList(myGroups || []);
         setRecentPosts(recentFeed || []);
       } catch (err) {
         console.error('Erro ao carregar dados do dashboard:', err);
@@ -308,6 +311,17 @@ export default function Dashboard() {
           </>
         )}
       </div>
+
+      {/* ========================================================
+          2B. MENU DO ESTUDANTE (EXCLUSIVO PARA ESTUDANTES)
+          ======================================================== */}
+      {Boolean(user && isEstudante) && (
+        <StudentMenuPanel
+          user={user}
+          myGroups={myGroupsList}
+          loadingGroups={loading}
+        />
+      )}
 
       {/* ========================================================
           3. 4 MAIN ACADEMIC MODULES
