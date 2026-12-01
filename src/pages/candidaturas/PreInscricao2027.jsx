@@ -8,6 +8,7 @@ import {
   PROVINCIAS_MOCAMBIQUE
 } from '../../services/candidaturaService';
 import FichaCandidatoPrint from '../../components/FichaCandidatoPrint';
+import TabelaCursosPropinasIspotec from '../../components/TabelaCursosPropinasIspotec';
 
 export default function PreInscricao2027() {
   const { isAuthenticated } = useAuth();
@@ -545,6 +546,44 @@ export default function PreInscricao2027() {
           Instituto Superior Politécnico e de Tecnologias — Matola-Rio. Submeta os seus dados e documentos
           para iniciar o processo de admissão para o ano lectivo de 2027.
         </p>
+        <div style={{ display: 'flex', gap: '0.65rem', flexWrap: 'wrap', marginTop: '1.15rem', position: 'relative', zIndex: 1 }}>
+          <a
+            href="#tabela-oficial-cursos"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              background: 'rgba(255,255,255,0.16)',
+              border: '1px solid rgba(255,255,255,0.35)',
+              color: '#ffffff',
+              padding: '0.45rem 0.95rem',
+              borderRadius: '20px',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}
+          >
+            📋 Tabela de Cursos, Propinas &amp; Contas ↓
+          </a>
+          <Link
+            to="/consultar-candidatura"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              background: 'rgba(255,255,255,0.12)',
+              border: '1px solid rgba(255,255,255,0.28)',
+              color: '#e0f2fe',
+              padding: '0.45rem 0.95rem',
+              borderRadius: '20px',
+              fontSize: '0.82rem',
+              fontWeight: 600,
+              textDecoration: 'none'
+            }}
+          >
+            🔍 Consultar Candidatura
+          </Link>
+        </div>
       </div>
 
       {/* STEPPER */}
@@ -1363,6 +1402,11 @@ export default function PreInscricao2027() {
           </div>
         </div>
       )}
+
+      {/* TABELA OFICIAL DE CURSOS, PROPINAS E CONTAS BANCÁRIAS (TRANSFERIDA PARA A ÁREA DE PRÉ-INSCRIÇÃO) */}
+      <div id="tabela-oficial-cursos" style={{ marginTop: '2.25rem' }}>
+        <TabelaCursosPropinasIspotec hidePreInscricaoButton />
+      </div>
     </div>
   );
 }

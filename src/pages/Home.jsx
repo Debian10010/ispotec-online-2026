@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import TabelaCursosPropinasIspotec from '../components/TabelaCursosPropinasIspotec';
 import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
 
 export default function Home() {
@@ -370,11 +369,8 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Tabela Oficial de Cursos e Propinas ISPOTEC (Inscrições 2027) - Visível apenas para visitantes */}
-        {!isAuthenticated && <TabelaCursosPropinasIspotec />}
-
         {/* Core Academic Modules Section (Ensino, Extensão, Investigação, Tecnologia & Inovação, Ambiente Virtual e Aprendizagem) */}
-        <section style={{ margin: '1.5rem 0 1rem 0' }}>
+        <section style={{ margin: '0 0 1.25rem 0' }}>
           <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
             <span style={{
               fontSize: '0.78rem',

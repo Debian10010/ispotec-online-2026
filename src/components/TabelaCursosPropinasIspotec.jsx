@@ -110,7 +110,7 @@ export const DADOS_ISPOTEC_2027 = {
   }
 };
 
-export default function TabelaCursosPropinasIspotec() {
+export default function TabelaCursosPropinasIspotec({ hidePreInscricaoButton = false }) {
   const { isAuthenticated } = useAuth();
   const [tabAtiva, setTabAtiva] = useState('todos');
   const [filtroTexto, setFiltroTexto] = useState('');
@@ -313,13 +313,15 @@ export default function TabelaCursosPropinasIspotec() {
           >
             💬 Inscrever-se via WhatsApp
           </a>
-          <Link
-            to="/pre-inscricao"
-            className="btn btn-primary"
-            style={{ padding: '0.55rem 1rem', fontSize: '0.84rem', fontWeight: 700 }}
-          >
-            📝 Pré-Inscrição 2027
-          </Link>
+          {!hidePreInscricaoButton && (
+            <Link
+              to="/pre-inscricao"
+              className="btn btn-primary"
+              style={{ padding: '0.55rem 1rem', fontSize: '0.84rem', fontWeight: 700 }}
+            >
+              📝 Pré-Inscrição 2027
+            </Link>
+          )}
           <Link
             to="/consultar-candidatura"
             className="btn btn-outline-secondary"
