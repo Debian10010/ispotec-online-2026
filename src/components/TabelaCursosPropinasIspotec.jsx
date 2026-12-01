@@ -303,7 +303,7 @@ export default function TabelaCursosPropinasIspotec() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <a
             href="https://api.whatsapp.com/send/?phone=258878787442&text=Ola%20ISPOTEC,%20gostaria%20de%20informacoes%20sobre%20as%20inscricoes%20de%202027"
             target="_blank"
@@ -707,16 +707,6 @@ export default function TabelaCursosPropinasIspotec() {
           <div style={{ fontSize: '0.82rem', color: '#0055a4', fontWeight: 600, marginTop: '2px' }}>
             📞 Telefones: {contactos.telefones.join(' | ')} • ✉️ {contactos.email}
           </div>
-        </div>
-
-        <div>
-          <Link
-            to="/pre-inscricao"
-            className="btn btn-primary"
-            style={{ fontSize: '0.86rem', padding: '0.5rem 1.25rem', fontWeight: 700 }}
-          >
-            Fazer Pré-Inscrição para 2027 →
-          </Link>
         </div>
       </div>
     </section>

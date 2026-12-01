@@ -217,6 +217,16 @@ export default function Sidebar({
           <div className="sidebar-section-title">Académico</div>
 
           <Link
+            to="/calendario-academico"
+            className={`sidebar-nav-item ${isActive('/calendario') ? 'active' : ''}`}
+            onClick={handleNavClick}
+            data-tooltip="Calendário Académico"
+          >
+            <span className="sidebar-item-icon">📅</span>
+            <span className="sidebar-item-label">Calendário Académico</span>
+          </Link>
+
+          <Link
             to="/ensino"
             className={`sidebar-nav-item ${isActive('/ensino') ? 'active' : ''}`}
             onClick={handleNavClick}

@@ -1,13 +1,11 @@
 import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useInstitution } from '../context/InstitutionContext';
 import TabelaCursosPropinasIspotec from '../components/TabelaCursosPropinasIspotec';
 import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
 
 export default function Home() {
-  const { user, isAuthenticated } = useAuth();
-  const { switchInstitution } = useInstitution();
+  const { isAuthenticated } = useAuth();
 
   // Utilizadores autenticados (Estudante, Docente, Admin) são encaminhados directamente para o Dashboard
   if (isAuthenticated) {
@@ -18,140 +16,144 @@ export default function Home() {
     <>
       <style>{`
         .hero {
-            background: linear-gradient(135deg, var(--primary-blue) 0%, #003366 50%, #004080 100%);
-            color: white;
-            padding: 4rem 1rem;
+            background: linear-gradient(135deg, #002855 0%, #003d7a 52%, #0055a4 100%);
+            color: #ffffff;
+            padding: 3.75rem 1.5rem 3.5rem;
             position: relative;
             overflow: hidden;
-        }
-        .hero::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            right: -20%;
-            width: 60%;
-            height: 200%;
-            background: radial-gradient(circle, rgba(255,255,255,0.08) 0%, transparent 70%);
-            pointer-events: none;
-        }
-        .hero::after {
-            content: '';
-            position: absolute;
-            bottom: -30%;
-            left: -10%;
-            width: 40%;
-            height: 150%;
-            background: radial-gradient(circle, rgba(16, 185, 129, 0.15) 0%, transparent 60%);
-            pointer-events: none;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
         }
         .hero-content {
-            max-width: 800px;
+            max-width: 760px;
             margin: 0 auto;
             text-align: center;
-            position: relative;
-            z-index: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .hero-logo-wrap {
+            width: 108px;
+            height: 108px;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.96);
+            padding: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 1.35rem;
+            box-shadow: 0 10px 28px rgba(0, 15, 38, 0.24);
         }
         .hero-logo {
-            width: 100px;
-            height: 100px;
-            margin-bottom: 1.5rem;
-            filter: drop-shadow(0 4px 20px rgba(0,0,0,0.3));
-            animation: float 3s ease-in-out infinite;
-        }
-        @keyframes float {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-10px); }
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
         }
         .hero-title {
-            font-size: 2.5rem;
-            font-weight: 700;
-            margin: 0 0 0.5rem;
-            line-height: 1.2;
+            font-size: 2.6rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            margin: 0 0 1.1rem;
+            line-height: 1.1;
+            color: #ffffff;
         }
-        .hero-subtitle {
-            font-size: 1.1rem;
-            opacity: 0.9;
-            margin-bottom: 1.5rem;
+        .hero-academic-divider {
+            width: 56px;
+            height: 3px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.35);
+            margin: 0 auto 1.25rem;
+        }
+        .hero-academic-title {
+            font-size: 1.4rem;
+            font-weight: 600;
+            margin: 0 0 0.6rem;
+            line-height: 1.35;
+            color: #f0f7ff;
+            letter-spacing: -0.01em;
+        }
+        .hero-academic-desc {
+            font-size: 1.02rem;
+            line-height: 1.6;
+            color: rgba(255, 255, 255, 0.86);
+            max-width: 600px;
+            margin: 0 auto;
             font-weight: 400;
         }
-        .hero-badge {
-            display: inline-block;
-            background: rgba(16, 185, 129, 0.2);
-            border: 1px solid rgba(16, 185, 129, 0.4);
-            padding: 0.4rem 1rem;
-            border-radius: 20px;
-            font-size: 0.85rem;
+
+        /* Academic Highlights Section */
+        .academic-highlights-section {
+            margin: 0 0 2.75rem;
+        }
+        .academic-highlights-header {
+            text-align: center;
             margin-bottom: 1.5rem;
         }
-        .hero-buttons {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
+        .academic-highlights-kicker {
+            font-size: 0.8rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #0055a4;
+            margin: 0 0 0.35rem;
         }
-        .hero-btn {
-            padding: 0.9rem 2rem;
-            border-radius: 30px;
-            font-size: 1rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.3s;
+        .academic-highlights-sub {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #0f172a;
+            margin: 0;
+        }
+        .academic-highlights-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+            gap: 1rem;
+            margin-bottom: 1.75rem;
+        }
+        .academic-highlight-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 1.05rem 1.2rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.85rem;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+        }
+        .academic-highlight-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.07);
+            border-color: #cbd5e1;
+        }
+        .academic-calendar-cta {
             display: inline-flex;
             align-items: center;
-            gap: 0.5rem;
-        }
-        .hero-btn-primary {
-            background: linear-gradient(135deg, var(--accent-green), #059669);
-            color: white;
-            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.4);
-        }
-        .hero-btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.5);
-            color: white;
-        }
-        .hero-btn-secondary {
-            background: rgba(255,255,255,0.15);
-            color: white;
-            border: 2px solid rgba(255,255,255,0.3);
-        }
-        .hero-btn-secondary:hover {
-            background: rgba(255,255,255,0.25);
-            border-color: rgba(255,255,255,0.5);
-            color: white;
-        }
-        
-        /* Logged in user */
-        .hero-user {
-            margin-top: 1rem;
-        }
-        .hero-user-name {
-            font-size: 1.5rem;
-            font-weight: 600;
-            margin-bottom: 1rem;
-        }
-        .hero-user-avatar {
-            width: 80px;
-            height: 80px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, var(--accent-green), #059669);
-            color: white;
-            font-size: 2rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
             justify-content: center;
-            margin: 0 auto 1rem;
-            border: 4px solid rgba(255,255,255,0.3);
+            gap: 0.55rem;
+            background: #0055a4;
+            color: #ffffff;
+            padding: 0.85rem 2rem;
+            border-radius: 999px;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 0.96rem;
+            box-shadow: 0 4px 14px rgba(0, 85, 164, 0.25);
+            transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .academic-calendar-cta:hover {
+            background: #004080;
+            color: #ffffff;
+            transform: translateY(-2px);
+            box-shadow: 0 8px 20px rgba(0, 85, 164, 0.32);
         }
         
         /* Features Section */
         .features {
-            padding: 4rem 0;
+            padding: 3.5rem 0;
         }
         .features-title {
             text-align: center;
-            font-size: 1.75rem;
+            font-size: 1.65rem;
             font-weight: 700;
             color: var(--text-dark);
             margin-bottom: 0.5rem;
@@ -159,51 +161,37 @@ export default function Home() {
         .features-subtitle {
             text-align: center;
             color: var(--text-muted);
-            margin-bottom: 3rem;
+            margin-bottom: 2.5rem;
         }
         .features-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-            gap: 1.5rem;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+            gap: 1.25rem;
         }
         .feature-card {
             background: var(--white);
             border-radius: var(--radius);
-            padding: 2rem;
+            padding: 1.75rem;
             box-shadow: var(--shadow);
-            transition: all 0.3s;
-            border: 1px solid transparent;
+            transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+            border: 1px solid #e2e8f0;
             position: relative;
             overflow: hidden;
         }
-        .feature-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 4px;
-            background: linear-gradient(90deg, var(--secondary-blue), var(--accent-green));
-            opacity: 0;
-            transition: opacity 0.3s;
-        }
         .feature-card:hover {
-            transform: translateY(-5px);
+            transform: translateY(-3px);
             box-shadow: var(--shadow-lg);
-            border-color: var(--border-color);
-        }
-        .feature-card:hover::before {
-            opacity: 1;
+            border-color: #cbd5e1;
         }
         .feature-icon {
-            width: 60px;
-            height: 60px;
+            width: 54px;
+            height: 54px;
             border-radius: var(--radius-sm);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 1.75rem;
-            margin-bottom: 1.25rem;
+            font-size: 1.6rem;
+            margin-bottom: 1.1rem;
         }
         .feature-icon.blue { background: linear-gradient(135deg, #dbeafe, #bfdbfe); }
         .feature-icon.green { background: linear-gradient(135deg, #d1fae5, #a7f3d0); }
@@ -212,10 +200,10 @@ export default function Home() {
         .feature-icon.pink { background: linear-gradient(135deg, #fce7f3, #fbcfe8); }
         .feature-icon.cyan { background: linear-gradient(135deg, #cffafe, #a5f3fc); }
         .feature-title {
-            font-size: 1.1rem;
+            font-size: 1.08rem;
             font-weight: 600;
             color: var(--text-dark);
-            margin-bottom: 0.5rem;
+            margin-bottom: 0.45rem;
         }
         .feature-desc {
             color: var(--text-muted);
@@ -226,24 +214,24 @@ export default function Home() {
         /* Stats Section */
         .stats {
             background: linear-gradient(135deg, #f8fafc, #f1f5f9);
-            padding: 3rem 0;
+            padding: 2.75rem 0;
             border-top: 1px solid var(--border-color);
             border-bottom: 1px solid var(--border-color);
         }
         .stats-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 2rem;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 1.5rem;
             text-align: center;
             max-width: 800px;
             margin: 0 auto;
             padding: 0 1rem;
         }
         .stat-item {
-            padding: 1rem;
+            padding: 0.75rem;
         }
         .stat-number {
-            font-size: 2.5rem;
+            font-size: 2.25rem;
             font-weight: 700;
             color: var(--secondary-blue);
             line-height: 1;
@@ -257,7 +245,7 @@ export default function Home() {
         /* CTA Section */
         .cta {
             text-align: center;
-            padding: 4rem 1rem;
+            padding: 3.5rem 1rem;
         }
         .cta-title {
             font-size: 1.5rem;
@@ -272,215 +260,115 @@ export default function Home() {
         
         @media (max-width: 768px) {
             .hero {
-                padding: 3rem 1rem;
+                padding: 2.75rem 1.25rem 2.5rem;
+            }
+            .hero-logo-wrap {
+                width: 86px;
+                height: 86px;
+                border-radius: 20px;
+                padding: 10px;
+                margin-bottom: 1.1rem;
             }
             .hero-title {
-                font-size: 1.75rem;
+                font-size: 2rem;
+                margin-bottom: 0.9rem;
             }
-            .hero-subtitle {
-                font-size: 1rem;
+            .hero-academic-title {
+                font-size: 1.15rem;
             }
-            .hero-logo {
-                width: 80px;
-                height: 80px;
+            .hero-academic-desc {
+                font-size: 0.94rem;
             }
-            .hero-btn {
-                padding: 0.75rem 1.5rem;
-                font-size: 0.9rem;
+            .academic-highlights-sub {
+                font-size: 1.12rem;
+            }
+            .academic-calendar-cta {
+                width: 100%;
+                max-width: 340px;
+                padding: 0.85rem 1.25rem;
+                font-size: 0.92rem;
             }
             .features {
                 padding: 2.5rem 0;
             }
             .features-title {
-                font-size: 1.4rem;
+                font-size: 1.35rem;
             }
             .feature-card {
-                padding: 1.5rem;
+                padding: 1.35rem;
             }
             .stat-number {
-                font-size: 2rem;
+                font-size: 1.9rem;
             }
         }
       `}</style>
 
-      {/* Hero Section */}
+      {/* Hero Section — Identidade Institucional e Informações Académicas */}
       <section className="hero">
         <div className="hero-content">
-          <img src="/assets/img/logo-ispotec.png" alt="ISPOTEC" className="hero-logo" />
-
-          {/* New Multi-Institution Announcement Pill */}
-          <div style={{ marginBottom: '1.25rem' }}>
-            <Link
-              to="/ifoptec"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                background: 'rgba(255,255,255,0.18)',
-                border: '1px solid rgba(255,255,255,0.35)',
-                padding: '0.45rem 1.15rem',
-                borderRadius: '25px',
-                color: '#fef08a',
-                fontWeight: 700,
-                fontSize: '0.84rem',
-                textDecoration: 'none',
-                backdropFilter: 'blur(6px)',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.15)'
-              }}
-              title="Aceder ao IFOPTEC Online — Ensino Médio e de Saúde"
-            >
-              <span>🏥 Portal Integrado IFOPTEC (Cursos Médios &amp; Saúde)</span>
-              <span>→</span>
-            </Link>
+          <div className="hero-logo-wrap">
+            <img src="/assets/img/logo-ispotec.png" alt="Logótipo oficial do ISPOTEC" className="hero-logo" />
           </div>
-          
-          {!isAuthenticated ? (
-            <>
-              <div className="hero-badge">🎓 Rede Social Académica</div>
-              <h1 className="hero-title">ISPOTEC Online</h1>
-              <p className="hero-subtitle">Plataforma de aprendizagem colaborativa do Instituto Superior Politécnico e de Tecnologias</p>
-              
-              <div className="hero-buttons">
-                <Link to="/calendario-academico" className="hero-btn hero-btn-primary" style={{ background: 'linear-gradient(135deg, #0284c7, #0055a4)', boxShadow: '0 4px 15px rgba(2, 132, 199, 0.4)' }}>
-                  📅 Calendário Académico →
-                </Link>
-                <Link to="/consultar-candidatura" className="hero-btn hero-btn-secondary">
-                  🔍 Consultar Candidatura
-                </Link>
-                <Link to="/auth/login" className="hero-btn hero-btn-secondary">
-                  Entrar
-                </Link>
-                <Link to="/ifoptec" className="hero-btn hero-btn-secondary" style={{ background: 'rgba(14, 165, 233, 0.25)', borderColor: 'rgba(14, 165, 233, 0.5)' }}>
-                  Aceder ao IFOPTEC ↗
-                </Link>
-              </div>
-            </>
-          ) : (
-            <div className="hero-user">
-              <div className="hero-user-avatar">
-                {(user?.nome ? user.nome.charAt(0) : 'U').toUpperCase()}
-              </div>
-              <p className="hero-user-name">Olá, {user?.nome}! 👋</p>
-              <div className="hero-buttons">
-                <Link to="/dashboard" className="hero-btn hero-btn-primary">
-                  Ir para Dashboard →
-                </Link>
-              </div>
-            </div>
-          )}
+          <h1 className="hero-title">ISPOTEC</h1>
+          <div className="hero-academic-divider" aria-hidden="true" />
+          <h2 className="hero-academic-title">Informações Académicas — Ano Lectivo 2026</h2>
+          <p className="hero-academic-desc">
+            Calendário Académico Institucional 2026 do Instituto Superior Politécnico de Tecnologias (ISPOTEC).
+          </p>
         </div>
       </section>
 
-      <div className="container" style={{ paddingTop: '2.5rem' }}>
+      <div className="container" style={{ paddingTop: '2.25rem' }}>
         {/* ============================================================ */}
-        {/* SECÇÃO: INFORMAÇÕES ACADÉMICAS — ANO LETIVO 2026             */}
-        {/* Visível apenas para visitantes não autenticados               */}
+        {/* SECÇÃO: DESTAQUES DO CALENDÁRIO ACADÉMICO 2026                */}
         {/* ============================================================ */}
-        {!isAuthenticated && (
-          <section style={{ margin: '0 0 2.5rem 0' }}>
-            {/* Título da Secção */}
-            <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-              <span style={{
-                fontSize: '0.78rem',
-                fontWeight: '700',
-                textTransform: 'uppercase',
-                letterSpacing: '1px',
-                color: '#0055a4',
-                background: '#dbeafe',
-                padding: '0.35rem 0.85rem',
-                borderRadius: '20px',
-                display: 'inline-block',
-                marginBottom: '0.6rem',
-              }}>
-                📅 Documento Oficial ISPOTEC
-              </span>
-              <h2 style={{ fontSize: '1.6rem', fontWeight: 800, color: '#0f172a', margin: '0 0 0.4rem' }}>
-                Informações Académicas — Ano Lectivo 2026
-              </h2>
-              <p style={{ color: '#64748b', fontSize: '0.92rem', margin: '0 0 0.5rem' }}>
-                Calendário Académico Institucional 2026 do Instituto Superior Politécnico de Tecnologias (ISPOTEC)
-              </p>
-            </div>
+        <section className="academic-highlights-section">
+          <div className="academic-highlights-header">
+            <p className="academic-highlights-kicker">Datas Chave</p>
+            <h3 className="academic-highlights-sub">Marcos Principais do Ano Lectivo 2026</h3>
+          </div>
 
-            {/* Cartões de Destaques Académicos */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
-              gap: '1rem',
-              marginBottom: '2rem',
-            }}>
-              {DESTAQUES_ACADEMICOS.map((d) => (
-                <div
-                  key={d.id}
-                  style={{
-                    background: '#fff',
-                    border: `1px solid ${d.corFundo}`,
-                    borderLeft: `4px solid ${d.cor}`,
-                    borderRadius: '12px',
-                    padding: '1.1rem 1.25rem',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '0.85rem',
-                    boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
-                    transition: 'transform 0.2s, box-shadow 0.2s',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 6px 18px rgba(0,0,0,0.08)'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.04)'; }}
-                >
-                  <div style={{
-                    width: '40px',
-                    height: '40px',
-                    background: d.corFundo,
-                    borderRadius: '10px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: '1.2rem',
-                    flexShrink: 0,
-                  }}>
-                    {d.icone}
+          <div className="academic-highlights-grid">
+            {DESTAQUES_ACADEMICOS.map((d) => (
+              <div
+                key={d.id}
+                className="academic-highlight-card"
+                style={{ borderLeft: `4px solid ${d.cor}` }}
+              >
+                <div style={{
+                  width: '40px',
+                  height: '40px',
+                  background: d.corFundo,
+                  borderRadius: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '1.2rem',
+                  flexShrink: 0,
+                }}>
+                  {d.icone}
+                </div>
+                <div>
+                  <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem', marginBottom: '0.2rem', lineHeight: 1.3 }}>
+                    {d.titulo}
                   </div>
-                  <div>
-                    <div style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem', marginBottom: '0.2rem', lineHeight: 1.3 }}>
-                      {d.titulo}
-                    </div>
-                    <div style={{ color: d.cor, fontWeight: 600, fontSize: '0.82rem' }}>
-                      📆 {d.data}
-                    </div>
+                  <div style={{ color: d.cor, fontWeight: 600, fontSize: '0.82rem' }}>
+                    📆 {d.data}
                   </div>
                 </div>
-              ))}
-            </div>
+              </div>
+            ))}
+          </div>
 
-            {/* Botão de acesso ao calendário completo */}
-            <div style={{ textAlign: 'center', margin: '1.5rem 0' }}>
-              <Link
-                to="/calendario-academico"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.6rem',
-                  background: 'linear-gradient(135deg, #0055a4, #0284c7)',
-                  color: '#fff',
-                  padding: '0.9rem 2.2rem',
-                  borderRadius: '30px',
-                  textDecoration: 'none',
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  boxShadow: '0 6px 20px rgba(0,85,164,0.35)',
-                  transition: 'all 0.25s',
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-3px)'; e.currentTarget.style.boxShadow = '0 10px 28px rgba(0,85,164,0.45)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = 'translateY(0)'; e.currentTarget.style.boxShadow = '0 6px 20px rgba(0,85,164,0.35)'; }}
-              >
-                📅 CONSULTAR CALENDÁRIO COMPLETO →
-              </Link>
-              <p style={{ color: '#94a3b8', fontSize: '0.78rem', marginTop: '0.6rem' }}>
-                Acesso público · Sem necessidade de autenticação · Organizado por mês e semestre
-              </p>
-            </div>
-          </section>
-        )}
+          <div style={{ textAlign: 'center' }}>
+            <Link to="/calendario-academico" className="academic-calendar-cta">
+              📅 Consultar Calendário Académico Completo →
+            </Link>
+            <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '0.6rem', marginBottom: 0 }}>
+              Acesso público · Sem necessidade de autenticação · Organizado por mês e semestre
+            </p>
+          </div>
+        </section>
 
         {/* Tabela Oficial de Cursos e Propinas ISPOTEC (Inscrições 2027) - Visível apenas para visitantes */}
         {!isAuthenticated && <TabelaCursosPropinasIspotec />}

@@ -89,6 +89,7 @@ export default function Header({
   const getBreadcrumb = () => {
     const path = location.pathname;
     if (path === '/' || path === '/index.php') return 'Início';
+    if (path.startsWith('/calendario')) return 'Calendário Académico';
     if (path.startsWith('/pre-inscricao') || path.startsWith('/inscricao-2027')) return 'Pré-Inscrição Online 2027';
     if (path.startsWith('/consultar-candidatura')) return 'Consultar Candidatura';
     if (path.startsWith('/dashboard/pre-inscricoes') || path.startsWith('/dashboard/candidaturas')) return 'Gestão de Pré-Inscrições 2027';
@@ -527,29 +528,16 @@ export default function Header({
         ) : (
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Link
-              to="/pre-inscricao"
-              className="btn btn-primary btn-sm"
-              style={{
-                padding: '0.45rem 0.95rem',
-                fontSize: '0.85rem',
-                fontWeight: 700,
-                background: '#0284c7',
-                borderColor: '#0284c7'
-              }}
-            >
-              📝 Pré-Inscrição 2027
-            </Link>
-            <Link
               to="/auth/login"
               className="btn btn-secondary btn-sm"
-              style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem' }}
+              style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
             >
               Entrar
             </Link>
             <Link
               to="/auth/register"
               className="btn btn-primary btn-sm"
-              style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem' }}
+              style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
             >
               Registar
             </Link>
