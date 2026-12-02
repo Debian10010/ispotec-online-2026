@@ -135,8 +135,8 @@ export default function Sidebar({
           {isAuthenticated ? (
             <>
               <Link
-                to="/dashboard"
-                className={`sidebar-nav-item ${isActive('/dashboard') && !isActive('/dashboard/feed') && !isActive('/dashboard/chat-global') && !isActive('/dashboard/users-list') && !isActive('/dashboard/users-pending') && !isActive('/dashboard/groups-manage') && !isActive('/dashboard/my-groups') ? 'active' : ''}`}
+                to={isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}
+                className={`sidebar-nav-item ${(isActive('/dashboard') || isActive('/ifoptec/dashboard')) && !isActive('/dashboard/feed') && !isActive('/ifoptec/feed') && !isActive('/dashboard/chat-global') && !isActive('/ifoptec/chat-global') && !isActive('/dashboard/users-list') && !isActive('/dashboard/users-pending') && !isActive('/dashboard/groups-manage') && !isActive('/dashboard/my-groups') ? 'active' : ''}`}
                 onClick={handleNavClick}
                 data-tooltip="Dashboard"
               >
@@ -145,8 +145,8 @@ export default function Sidebar({
               </Link>
 
               <Link
-                to="/dashboard/feed"
-                className={`sidebar-nav-item ${isActive('/dashboard/feed') ? 'active' : ''}`}
+                to={isIfoptec ? '/ifoptec/feed' : '/dashboard/feed'}
+                className={`sidebar-nav-item ${isActive('/dashboard/feed') || isActive('/ifoptec/feed') ? 'active' : ''}`}
                 onClick={handleNavClick}
                 data-tooltip="Feed Académico"
               >
@@ -179,115 +179,155 @@ export default function Sidebar({
                   </Link>
                 </>
               ) : (
-                <Link
-                  to="/"
-                  className={`sidebar-nav-item ${isActive('/') && location.pathname !== '/ifoptec' && !location.pathname.startsWith('/ifoptec') ? 'active' : ''}`}
-                  onClick={handleNavClick}
-                  data-tooltip="Início ISPOTEC"
-                >
-                  <span className="sidebar-item-icon">🏛️</span>
-                  <span className="sidebar-item-label">Início ISPOTEC</span>
-                </Link>
+                <>
+                  <Link
+                    to="/"
+                    className={`sidebar-nav-item ${isActive('/') && location.pathname !== '/ifoptec' && !location.pathname.startsWith('/ifoptec') ? 'active' : ''}`}
+                    onClick={handleNavClick}
+                    data-tooltip="Início ISPOTEC"
+                  >
+                    <span className="sidebar-item-icon">🏛️</span>
+                    <span className="sidebar-item-label">Início ISPOTEC</span>
+                  </Link>
+
+                  <Link
+                    to="/pre-inscricao"
+                    className={`sidebar-nav-item ${isActive('/pre-inscricao') ? 'active' : ''}`}
+                    onClick={handleNavClick}
+                    data-tooltip="Pré-Inscrição Online 2027"
+                  >
+                    <span className="sidebar-item-icon">📝</span>
+                    <span className="sidebar-item-label">Pré-Inscrição 2027</span>
+                  </Link>
+
+                  <Link
+                    to="/consultar-candidatura"
+                    className={`sidebar-nav-item ${isActive('/consultar-candidatura') ? 'active' : ''}`}
+                    onClick={handleNavClick}
+                    data-tooltip="Consultar Candidatura"
+                  >
+                    <span className="sidebar-item-icon">🔍</span>
+                    <span className="sidebar-item-label">Consultar Candidatura</span>
+                  </Link>
+                </>
               )}
-
-              <Link
-                to="/pre-inscricao"
-                className={`sidebar-nav-item ${isActive('/pre-inscricao') ? 'active' : ''}`}
-                onClick={handleNavClick}
-                data-tooltip="Pré-Inscrição Online 2027"
-              >
-                <span className="sidebar-item-icon">📝</span>
-                <span className="sidebar-item-label">Pré-Inscrição 2027</span>
-              </Link>
-
-              <Link
-                to="/consultar-candidatura"
-                className={`sidebar-nav-item ${isActive('/consultar-candidatura') ? 'active' : ''}`}
-                onClick={handleNavClick}
-                data-tooltip="Consultar Candidatura"
-              >
-                <span className="sidebar-item-icon">🔍</span>
-                <span className="sidebar-item-label">Consultar Candidatura</span>
-              </Link>
             </>
           )}
         </div>
 
-        {/* ================= ACADEMIC (Ensino, Extensão, Investigação, Tecnologia e Inovação, Ambiente Virtual e Aprendizagem) ================= */}
+        {/* ================= ACADEMIC ================= */}
         <div className="sidebar-section">
           <div className="sidebar-section-title">Académico</div>
 
-          <Link
-            to="/calendario-academico"
-            className={`sidebar-nav-item ${isActive('/calendario') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Calendário Académico"
-          >
-            <span className="sidebar-item-icon">📅</span>
-            <span className="sidebar-item-label">Calendário Académico</span>
-          </Link>
+          {isIfoptec ? (
+            <>
+              <Link
+                to="/ifoptec/cursos"
+                className={`sidebar-nav-item ${location.pathname === '/ifoptec/cursos' ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Cursos Médios & Saúde"
+              >
+                <span className="sidebar-item-icon">🩺</span>
+                <span className="sidebar-item-label">Cursos Médios &amp; Saúde</span>
+              </Link>
 
-          <Link
-            to="/ensino"
-            className={`sidebar-nav-item ${isActive('/ensino') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Ensino"
-          >
-            <span className="sidebar-item-icon">🎓</span>
-            <span className="sidebar-item-label">Ensino</span>
-          </Link>
+              {isAuthenticated && (
+                <Link
+                  to="/ifoptec/ensino"
+                  className={`sidebar-nav-item ${location.pathname === '/ifoptec/ensino' ? 'active' : ''}`}
+                  onClick={handleNavClick}
+                  data-tooltip="Ensino IFOPTEC"
+                >
+                  <span className="sidebar-item-icon">🎓</span>
+                  <span className="sidebar-item-label">Ensino</span>
+                </Link>
+              )}
 
-          <Link
-            to="/extensao"
-            className={`sidebar-nav-item ${isActive('/extensao') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Extensão"
-          >
-            <span className="sidebar-item-icon">🤝</span>
-            <span className="sidebar-item-label">Extensão</span>
-          </Link>
+              <Link
+                to="/ifoptec/homeschool"
+                className={`sidebar-nav-item ${isActive('/ifoptec/homeschool') || isActive('/ifoptec/ava') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Ambiente Virtual de Aprendizagem"
+              >
+                <span className="sidebar-item-icon">🏫</span>
+                <span className="sidebar-item-label">Ambiente Virtual de Aprendizagem</span>
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link
+                to="/calendario-academico"
+                className={`sidebar-nav-item ${isActive('/calendario') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Calendário Académico"
+              >
+                <span className="sidebar-item-icon">📅</span>
+                <span className="sidebar-item-label">Calendário Académico</span>
+              </Link>
 
-          <Link
-            to="/investigacao"
-            className={`sidebar-nav-item ${isActive('/investigacao') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Investigação"
-          >
-            <span className="sidebar-item-icon">🔬</span>
-            <span className="sidebar-item-label">Investigação</span>
-          </Link>
+              <Link
+                to="/ensino"
+                className={`sidebar-nav-item ${isActive('/ensino') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Ensino"
+              >
+                <span className="sidebar-item-icon">🎓</span>
+                <span className="sidebar-item-label">Ensino</span>
+              </Link>
 
-          <Link
-            to="/tecnologia-inovacao"
-            className={`sidebar-nav-item ${isActive('/tecnologia-inovacao') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Inovação & Tecnologia"
-          >
-            <span className="sidebar-item-icon">💡</span>
-            <span className="sidebar-item-label">Inovação & Tecnologia</span>
-          </Link>
+              <Link
+                to="/extensao"
+                className={`sidebar-nav-item ${isActive('/extensao') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Extensão"
+              >
+                <span className="sidebar-item-icon">🤝</span>
+                <span className="sidebar-item-label">Extensão</span>
+              </Link>
 
-          <Link
-            to="/homeschool"
-            className={`sidebar-nav-item ${isActive('/homeschool') || isActive('/ambiente-virtual-aprendizagem') || isActive('/ava') || isActive('/grupo-de-estudos') ? 'active' : ''}`}
-            onClick={handleNavClick}
-            data-tooltip="Ambiente Virtual de Aprendizagem"
-          >
-            <span className="sidebar-item-icon">🏫</span>
-            <span className="sidebar-item-label">Ambiente Virtual de Aprendizagem</span>
-          </Link>
+              <Link
+                to="/investigacao"
+                className={`sidebar-nav-item ${isActive('/investigacao') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Investigação"
+              >
+                <span className="sidebar-item-icon">🔬</span>
+                <span className="sidebar-item-label">Investigação</span>
+              </Link>
 
-          <a
-            href="https://ispotec.coursify.me/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="sidebar-nav-item"
-            onClick={handleNavClick}
-            data-tooltip="Formação Online – ISPOTEC"
-          >
-            <span className="sidebar-item-icon">📚</span>
-            <span className="sidebar-item-label">Formação Online – ISPOTEC</span>
-          </a>
+              <Link
+                to="/tecnologia-inovacao"
+                className={`sidebar-nav-item ${isActive('/tecnologia-inovacao') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Inovação & Tecnologia"
+              >
+                <span className="sidebar-item-icon">💡</span>
+                <span className="sidebar-item-label">Inovação & Tecnologia</span>
+              </Link>
+
+              <Link
+                to="/homeschool"
+                className={`sidebar-nav-item ${isActive('/homeschool') || isActive('/ambiente-virtual-aprendizagem') || isActive('/ava') || isActive('/grupo-de-estudos') ? 'active' : ''}`}
+                onClick={handleNavClick}
+                data-tooltip="Ambiente Virtual de Aprendizagem"
+              >
+                <span className="sidebar-item-icon">🏫</span>
+                <span className="sidebar-item-label">Ambiente Virtual de Aprendizagem</span>
+              </Link>
+
+              <a
+                href="https://ispotec.coursify.me/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="sidebar-nav-item"
+                onClick={handleNavClick}
+                data-tooltip="Formação Online – ISPOTEC"
+              >
+                <span className="sidebar-item-icon">📚</span>
+                <span className="sidebar-item-label">Formação Online – ISPOTEC</span>
+              </a>
+            </>
+          )}
         </div>
 
         {/* ================= COMMUNICATION ================= */}
@@ -296,8 +336,8 @@ export default function Sidebar({
 
           {isAuthenticated && (
             <Link
-              to="/dashboard/chat-global"
-              className={`sidebar-nav-item ${isActive('/dashboard/chat-global') || isActive('/chat-geral') || isActive('/dashboard/chatroom') ? 'active' : ''}`}
+              to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
+              className={`sidebar-nav-item ${isActive('/dashboard/chat-global') || isActive('/ifoptec/chat-global') || isActive('/chat-geral') || isActive('/dashboard/chatroom') ? 'active' : ''}`}
               onClick={handleNavClick}
               data-tooltip="Chat Room"
             >
@@ -308,8 +348,8 @@ export default function Sidebar({
           )}
 
           <Link
-            to="/chatbot"
-            className={`sidebar-nav-item ${isActive('/chatbot') || isActive('/assistente-pedagogico') || isActive('/assistente-academico') || isActive('/assistente-ispotec') ? 'active' : ''}`}
+            to={isIfoptec ? '/ifoptec/chatbot' : '/chatbot'}
+            className={`sidebar-nav-item ${isActive('/chatbot') || isActive('/ifoptec/chatbot') || isActive('/assistente-pedagogico') || isActive('/assistente-academico') || isActive('/assistente-ispotec') ? 'active' : ''}`}
             onClick={handleNavClick}
             data-tooltip="Assistente Pedagógico"
           >
@@ -460,8 +500,8 @@ export default function Sidebar({
           ) : (
             <>
               <Link
-                to="/auth/login"
-                className={`sidebar-nav-item ${isActive('/auth/login') ? 'active' : ''}`}
+                to={isIfoptec ? '/ifoptec/auth/login' : '/auth/login'}
+                className={`sidebar-nav-item ${isActive('/auth/login') || isActive('/ifoptec/auth/login') ? 'active' : ''}`}
                 onClick={handleNavClick}
                 data-tooltip="Iniciar Sessão"
               >
@@ -469,8 +509,8 @@ export default function Sidebar({
                 <span className="sidebar-item-label">Iniciar Sessão</span>
               </Link>
               <Link
-                to="/auth/register"
-                className={`sidebar-nav-item ${isActive('/auth/register') ? 'active' : ''}`}
+                to={isIfoptec ? '/ifoptec/auth/register' : '/auth/register'}
+                className={`sidebar-nav-item ${isActive('/auth/register') || isActive('/ifoptec/auth/register') ? 'active' : ''}`}
                 onClick={handleNavClick}
                 data-tooltip="Criar Conta"
               >

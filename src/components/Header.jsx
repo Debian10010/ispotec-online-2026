@@ -11,7 +11,7 @@ export default function Header({
   onOpenContacts,
 }) {
   const { user, isAuthenticated, isAdmin, logout } = useAuth();
-  const { institution } = useInstitution();
+  const { institution, isIfoptec } = useInstitution();
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -88,13 +88,22 @@ export default function Header({
   // Determine current section title for breadcrumb
   const getBreadcrumb = () => {
     const path = location.pathname;
-    if (path === '/' || path === '/index.php') return 'Início';
+    if (path === '/' || path === '/index.php' || path === '/ifoptec' || path === '/ifoptec/index.php') return 'Início';
+    if (path.startsWith('/ifoptec/cursos')) return 'Cursos Médios & Saúde';
+    if (path.startsWith('/ifoptec/dashboard')) return 'Painel Principal';
+    if (path.startsWith('/ifoptec/feed')) return 'Feed Académico';
+    if (path.startsWith('/ifoptec/ensino')) return 'Ensino';
+    if (path.startsWith('/ifoptec/homeschool') || path.startsWith('/ifoptec/ava')) return 'Ambiente Virtual de Aprendizagem';
+    if (path.startsWith('/ifoptec/chatbot')) return 'Assistente Pedagógico';
+    if (path.startsWith('/ifoptec/chat-global')) return 'Chat Room IFOPTEC';
+    if (path.startsWith('/ifoptec/auth/login')) return 'Iniciar Sessão';
+    if (path.startsWith('/ifoptec/auth/register')) return 'Registar Conta';
     if (path.startsWith('/calendario')) return 'Calendário Académico';
     if (path.startsWith('/pre-inscricao') || path.startsWith('/inscricao-2027')) return 'Pré-Inscrição Online 2027';
     if (path.startsWith('/consultar-candidatura')) return 'Consultar Candidatura';
     if (path.startsWith('/dashboard/pre-inscricoes') || path.startsWith('/dashboard/candidaturas')) return 'Gestão de Pré-Inscrições 2027';
     if (path.startsWith('/dashboard/feed')) return 'Feed Académico';
-    if (path.startsWith('/dashboard/chat-global') || path.startsWith('/dashboard/chatroom') || path.startsWith('/dashboard/chat-room')) return 'Chat Room ISPOTEC';
+    if (path.startsWith('/dashboard/chat-global') || path.startsWith('/dashboard/chatroom') || path.startsWith('/dashboard/chat-room')) return `Chat Room ${institution.shortName}`;
     if (path.startsWith('/dashboard/chat-group')) return 'Chat da Disciplina';
     if (path.startsWith('/dashboard/my-groups')) return 'Minhas Disciplinas';
     if (path.startsWith('/dashboard/groups-manage')) return 'Gestão de Disciplinas';
@@ -286,7 +295,7 @@ export default function Header({
           type="button"
           className="header-contact-btn"
           onClick={onOpenContacts}
-          title="Contactos Oficiais ISPOTEC: 878787442 | 877906666 | 873045610"
+          title={`Contactos Oficiais ${institution.shortName}: ${institution.contacts.phones.join(' | ')}`}
         >
           <span>📞</span>
           <span>Contactos</span>
@@ -296,7 +305,7 @@ export default function Header({
           <>
             {/* Quick Chat Link */}
             <Link
-              to="/dashboard/chat-global"
+              to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
               className="header-chat-btn"
               title="Aceder ao Chat Room em tempo real"
             >
@@ -399,7 +408,7 @@ export default function Header({
                   </Link>
 
                   <Link
-                    to="/dashboard"
+                    to={isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}
                     className="dropdown-item"
                     onClick={() => setUserDropdownOpen(false)}
                     role="menuitem"
@@ -409,7 +418,7 @@ export default function Header({
                   </Link>
 
                   <Link
-                    to="/dashboard/chat-global"
+                    to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
                     className="dropdown-item"
                     onClick={() => setUserDropdownOpen(false)}
                     role="menuitem"
@@ -460,14 +469,14 @@ export default function Header({
         ) : (
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Link
-              to="/auth/login"
+              to={isIfoptec ? '/ifoptec/auth/login' : '/auth/login'}
               className="btn btn-secondary btn-sm"
               style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
             >
               Entrar
             </Link>
             <Link
-              to="/auth/register"
+              to={isIfoptec ? '/ifoptec/auth/register' : '/auth/register'}
               className="btn btn-primary btn-sm"
               style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
             >

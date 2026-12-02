@@ -5,7 +5,8 @@
  */
 
 // Informações gerais padrão para qualquer curso
-export function getInformacoesGeraisPadrao(cursoNome) {
+export function getInformacoesGeraisPadrao(cursoNome, isIfoptec = false) {
+  const instSigla = isIfoptec ? 'IFOPTEC' : 'ISPOTEC';
   const isSaude = cursoNome.toLowerCase().includes('saúde') ||
     cursoNome.toLowerCase().includes('enfermagem') ||
     cursoNome.toLowerCase().includes('medicina') ||
@@ -26,7 +27,7 @@ export function getInformacoesGeraisPadrao(cursoNome) {
       versao: '3.1 / Aprovado pelo Conselho Científico-Pedagógico',
       ficheiroNome: `Manual_${cursoNome.replace(/\s+/g, '_')}_2026.pdf`,
       topicos: [
-        '1. Missão, Visão e Filosofia Educativa do ISPOTEC / IFOPTEC',
+        `1. Missão, Visão e Filosofia Educativa do ${instSigla}`,
         '2. Objetivos Gerais e Específicos do Ciclo de Estudos',
         '3. Perfil de Entrada e Requisitos Curriculares',
         '4. Perfil de Saída e Competências Profissionais Reguladas',

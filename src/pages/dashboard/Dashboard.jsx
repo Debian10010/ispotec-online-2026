@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useInstitution } from '../../context/InstitutionContext';
 import { userService } from '../../services/userService';
 import { groupService } from '../../services/groupService';
 import { postService } from '../../services/postService';
@@ -8,6 +9,7 @@ import StudentMenuPanel from '../../components/StudentMenuPanel';
 
 export default function Dashboard() {
   const { user, isAdmin, isEstudante } = useAuth();
+  const { isIfoptec, institution } = useInstitution();
   const [stats, setStats] = useState({
     usersAprovados: 0,
     usersPendentes: 0,
@@ -149,7 +151,7 @@ export default function Dashboard() {
               textTransform: 'uppercase',
               letterSpacing: '1px'
             }}>
-              Portal Académico ISPOTEC
+              Portal Académico {institution.shortName}
             </span>
             <span style={{ color: 'var(--isp-slate-600)' }}>•</span>
             <span className={`isp-role-badge isp-role-${roleType}`}>
@@ -173,8 +175,9 @@ export default function Dashboard() {
             maxWidth: '650px',
             lineHeight: '1.5'
           }}>
-            Acesso integrado aos 4 módulos académicos (Ensino, Extensão, Investigação e Grupo de Estudos),
-            ferramentas de comunicação e serviços institucionais.
+            {isIfoptec
+              ? 'Acesso integrado aos cursos técnicos médios e de curta duração do IFOPTEC, ambiente virtual de aprendizagem e ferramentas académicas.'
+              : 'Acesso integrado aos 4 módulos académicos (Ensino, Extensão, Investigação e Grupo de Estudos), ferramentas de comunicação e serviços institucionais.'}
           </p>
         </div>
 
@@ -187,7 +190,7 @@ export default function Dashboard() {
             📅 {todayFormatted}
           </div>
           <Link
-            to="/dashboard/chat-global"
+            to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
             className="btn btn-primary"
             style={{
               padding: '0.55rem 1.15rem',
@@ -343,111 +346,176 @@ export default function Dashboard() {
               Módulos Académicos
             </h2>
             <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--isp-slate-500)' }}>
-              Pilares formativos e científicos do Instituto Superior Politécnico e de Tecnologias
+              {isIfoptec
+                ? 'Formação técnica média e de saúde do Instituto de Formação Politécnica e de Tecnologias'
+                : 'Pilares formativos e científicos do Instituto Superior Politécnico e de Tecnologias'}
             </p>
           </div>
         </div>
 
         <div className="enterprise-module-grid">
-          {/* Ensino */}
-          <Link to="/ensino" className="enterprise-module-card">
-            <div className="module-card-top">
-              <div className="module-card-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
-                🎓
-              </div>
-              <span className="module-card-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
-                8 Secções
-              </span>
-            </div>
-            <h3 className="module-card-title">Ensino</h3>
-            <p className="module-card-desc">
-              Projetos Educativos, Projetos Curriculares, Bibliotecas Digitais, Laboratórios, Estatística Académica e Pedagógica, Calendário e Eventos Científicos.
-            </p>
-            <div className="module-card-footer">
-              <span>Aceder ao Módulo</span>
-              <span>→</span>
-            </div>
-          </Link>
+          {isIfoptec ? (
+            <>
+              <Link to="/ifoptec/cursos" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>
+                    🩺
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#f0f9ff', color: '#0284c7' }}>
+                    IFOPTEC
+                  </span>
+                </div>
+                <h3 className="module-card-title">Cursos Médios &amp; Saúde</h3>
+                <p className="module-card-desc">
+                  Cursos Técnicos Médios de 3 anos e Curta Duração de 6 meses (Medicina Geral, Enfermagem, Farmácia, Socorrismo).
+                </p>
+                <div className="module-card-footer">
+                  <span>Ver Cursos IFOPTEC</span>
+                  <span>→</span>
+                </div>
+              </Link>
 
-          {/* Extensão */}
-          <Link to="/extensao" className="enterprise-module-card">
-            <div className="module-card-top">
-              <div className="module-card-icon" style={{ background: '#d1fae5', color: '#059669' }}>
-                🤝
-              </div>
-              <span className="module-card-badge" style={{ background: '#ecfdf5', color: '#059669' }}>
-                6 Centros de Práticas
-              </span>
-            </div>
-            <h3 className="module-card-title">Extensão</h3>
-            <p className="module-card-desc">
-              Centros de Práticas Médicas, Empresariais, Resolução de Conflitos, Tecnológicas, Psicológicas e de Saúde Pública com os respetivos Projetos e Parceiros.
-            </p>
-            <div className="module-card-footer">
-              <span>Aceder ao Módulo</span>
-              <span>→</span>
-            </div>
-          </Link>
+              <Link to="/ifoptec/ensino" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
+                    🎓
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
+                    Ensino Técnico
+                  </span>
+                </div>
+                <h3 className="module-card-title">Ensino</h3>
+                <p className="module-card-desc">
+                  Planos pedagógicos, unidades curriculares, bibliotecas digitais e acompanhamento escolar do IFOPTEC.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
 
-          {/* Investigação */}
-          <Link to="/investigacao" className="enterprise-module-card">
-            <div className="module-card-top">
-              <div className="module-card-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}>
-                🔬
-              </div>
-              <span className="module-card-badge" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
-                6 Laboratórios
-              </span>
-            </div>
-            <h3 className="module-card-title">Investigação</h3>
-            <p className="module-card-desc">
-              Laboratórios de Farmacologia, Exames Médicos, Microbiologia e Anatomia Patológica, Saúde Digital, Tecnologia e Inteligência Artificial e Medicina Dentária.
-            </p>
-            <div className="module-card-footer">
-              <span>Aceder ao Módulo</span>
-              <span>→</span>
-            </div>
-          </Link>
+              <Link to="/ifoptec/homeschool" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
+                    🏫
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#fffbeb', color: '#d97706' }}>
+                    Híbrido
+                  </span>
+                </div>
+                <h3 className="module-card-title">Ambiente Virtual de Aprendizagem</h3>
+                <p className="module-card-desc">
+                  Ambiente de aprendizagem híbrida e salas de aula virtuais para os cursos técnicos médios e de saúde.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
+            </>
+          ) : (
+            <>
+              {/* Ensino */}
+              <Link to="/ensino" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>
+                    🎓
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#eff6ff', color: '#1d4ed8' }}>
+                    8 Secções
+                  </span>
+                </div>
+                <h3 className="module-card-title">Ensino</h3>
+                <p className="module-card-desc">
+                  Projetos Educativos, Projetos Curriculares, Bibliotecas Digitais, Laboratórios, Estatística Académica e Pedagógica, Calendário e Eventos Científicos.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
 
-          {/* Tecnologia e Inovação */}
-          <Link to="/tecnologia-inovacao" className="enterprise-module-card">
-            <div className="module-card-top">
-              <div className="module-card-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>
-                💡
-              </div>
-              <span className="module-card-badge" style={{ background: '#f0f9ff', color: '#0284c7' }}>
-                5 Áreas
-              </span>
-            </div>
-            <h3 className="module-card-title">Inovação & Tecnologia</h3>
-            <p className="module-card-desc">
-              Projectos Tecnológicos, Laboratório de Inovação, Desenvolvimento de Competências, Exposição de Protótipos e Parcerias Empresariais.
-            </p>
-            <div className="module-card-footer">
-              <span>Aceder ao Módulo</span>
-              <span>→</span>
-            </div>
-          </Link>
+              {/* Extensão */}
+              <Link to="/extensao" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#d1fae5', color: '#059669' }}>
+                    🤝
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#ecfdf5', color: '#059669' }}>
+                    6 Centros de Práticas
+                  </span>
+                </div>
+                <h3 className="module-card-title">Extensão</h3>
+                <p className="module-card-desc">
+                  Centros de Práticas Médicas, Empresariais, Resolução de Conflitos, Tecnológicas, Psicológicas e de Saúde Pública com os respetivos Projetos e Parceiros.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
 
-          {/* Ambiente Virtual e Aprendizagem */}
-          <Link to="/homeschool" className="enterprise-module-card">
-            <div className="module-card-top">
-              <div className="module-card-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
-                🏫
-              </div>
-              <span className="module-card-badge" style={{ background: '#fffbeb', color: '#d97706' }}>
-                Híbrido
-              </span>
-            </div>
-            <h3 className="module-card-title">Ambiente Virtual de Aprendizagem</h3>
-            <p className="module-card-desc">
-              Ambiente oficial de aprendizagem híbrida e salas de aula virtuais. Acompanhe aulas teóricas e práticas, sumários, manuais, guias e tutoria.
-            </p>
-            <div className="module-card-footer">
-              <span>Aceder ao Módulo</span>
-              <span>→</span>
-            </div>
-          </Link>
+              {/* Investigação */}
+              <Link to="/investigacao" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#ede9fe', color: '#7c3aed' }}>
+                    🔬
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#f5f3ff', color: '#7c3aed' }}>
+                    6 Laboratórios
+                  </span>
+                </div>
+                <h3 className="module-card-title">Investigação</h3>
+                <p className="module-card-desc">
+                  Laboratórios de Farmacologia, Exames Médicos, Microbiologia e Anatomia Patológica, Saúde Digital, Tecnologia e Inteligência Artificial e Medicina Dentária.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
+
+              {/* Tecnologia e Inovação */}
+              <Link to="/tecnologia-inovacao" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>
+                    💡
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#f0f9ff', color: '#0284c7' }}>
+                    5 Áreas
+                  </span>
+                </div>
+                <h3 className="module-card-title">Inovação & Tecnologia</h3>
+                <p className="module-card-desc">
+                  Projectos Tecnológicos, Laboratório de Inovação, Desenvolvimento de Competências, Exposição de Protótipos e Parcerias Empresariais.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
+
+              {/* Ambiente Virtual e Aprendizagem */}
+              <Link to="/homeschool" className="enterprise-module-card">
+                <div className="module-card-top">
+                  <div className="module-card-icon" style={{ background: '#fef3c7', color: '#d97706' }}>
+                    🏫
+                  </div>
+                  <span className="module-card-badge" style={{ background: '#fffbeb', color: '#d97706' }}>
+                    Híbrido
+                  </span>
+                </div>
+                <h3 className="module-card-title">Ambiente Virtual de Aprendizagem</h3>
+                <p className="module-card-desc">
+                  Ambiente oficial de aprendizagem híbrida e salas de aula virtuais. Acompanhe aulas teóricas e práticas, sumários, manuais, guias e tutoria.
+                </p>
+                <div className="module-card-footer">
+                  <span>Aceder ao Módulo</span>
+                  <span>→</span>
+                </div>
+              </Link>
+            </>
+          )}
         </div>
       </div>
 
@@ -582,7 +650,7 @@ export default function Dashboard() {
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <Link
-              to="/dashboard/chat-global"
+              to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -599,7 +667,7 @@ export default function Dashboard() {
               <span style={{ fontSize: '1.5rem' }}>💬</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: '700', fontSize: '0.92rem', color: 'var(--isp-blue-700)' }}>
-                  Chat Room ISPOTEC
+                  Chat Room {institution.shortName}
                 </div>
                 <div style={{ fontSize: '0.78rem', color: 'var(--isp-slate-600)' }}>
                   Canal de comunicação instantânea para toda a comunidade académica
@@ -608,35 +676,37 @@ export default function Dashboard() {
               <span style={{ color: 'var(--isp-blue-600)', fontWeight: 'bold' }}>→</span>
             </Link>
 
-            <Link
-              to="/tecnologia-inovacao"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.85rem',
-                padding: '0.85rem',
-                background: '#f0f9ff',
-                border: '1px solid #bae6fd',
-                borderRadius: 'var(--isp-radius-md)',
-                textDecoration: 'none',
-                color: 'var(--isp-slate-900)',
-                transition: 'all 0.2s'
-              }}
-            >
-              <span style={{ fontSize: '1.5rem' }}>💡</span>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: '700', fontSize: '0.92rem', color: '#0369a1' }}>
-                  Inovação & Tecnologia
+            {!isIfoptec && (
+              <Link
+                to="/tecnologia-inovacao"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.85rem',
+                  padding: '0.85rem',
+                  background: '#f0f9ff',
+                  border: '1px solid #bae6fd',
+                  borderRadius: 'var(--isp-radius-md)',
+                  textDecoration: 'none',
+                  color: 'var(--isp-slate-900)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                <span style={{ fontSize: '1.5rem' }}>💡</span>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: '700', fontSize: '0.92rem', color: '#0369a1' }}>
+                    Inovação & Tecnologia
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--isp-slate-600)' }}>
+                    Projectos tecnológicos, laboratório de inovação e protótipos
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--isp-slate-600)' }}>
-                  Projectos tecnológicos, laboratório de inovação e protótipos
-                </div>
-              </div>
-              <span style={{ color: '#0284c7', fontWeight: 'bold' }}>→</span>
-            </Link>
+                <span style={{ color: '#0284c7', fontWeight: 'bold' }}>→</span>
+              </Link>
+            )}
 
             <Link
-              to="/chatbot"
+              to={isIfoptec ? '/ifoptec/chatbot' : '/chatbot'}
               style={{
                 display: 'flex',
                 alignItems: 'center',

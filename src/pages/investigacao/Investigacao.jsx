@@ -28,8 +28,8 @@ function AttachmentBadge({ url, nome }) {
   return <AttachmentDisplay url={url} nome={nome} primaryColor="#1d4ed8" />;
 }
 
-// ── Laboratórios institucionais IFOPTEC (mostrados quando BD está vazia) ──────
-const LABS_IFOPTEC = [
+// ── Laboratórios institucionais ISPOTEC (mostrados quando BD está vazia) ──────
+const LABS_INSTITUCIONAIS_ISPOTEC = [
   {
     id: 'local-1', slug: 'estomatologia-medicina-dentaria',
     nome: 'Laboratório de Estomatologia e Medicina Dentária', sigla: 'LEMD',
@@ -155,7 +155,7 @@ export default function Investigacao() {
     loadData();
   }, [selectedLabId]);
 
-  const labsToShow = laboratorios.length > 0 ? laboratorios : LABS_IFOPTEC;
+  const labsToShow = laboratorios.length > 0 ? laboratorios : LABS_INSTITUCIONAIS_ISPOTEC;
   const selectedLab = labsToShow.find(l => (l._id || l.id) === selectedLabId || l.sigla?.toLowerCase() === selectedLabId?.toLowerCase() || l.slug === selectedLabId);
 
   const selectLab = (labId) => {

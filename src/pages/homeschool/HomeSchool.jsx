@@ -419,19 +419,14 @@ function TabSalasVirtuais({ user, isIfoptec }) {
   };
 
   const filtered = salas.filter(s => {
+    const isSalaIfoptec = s.instituicao === 'ifoptec' || CURSOS_IFOPTEC.includes(s.curso);
+    if (isIfoptec && !isSalaIfoptec) return false;
+    if (!isIfoptec && isSalaIfoptec) return false;
     const q = searchTerm.toLowerCase();
     return (!q || [s.nome,s.modulo,s.curso,s.docente,s.codigo].some(v=>v&&v.toLowerCase().includes(q)))
       && (selCurso==='Todos' || s.curso===selCurso)
       && (selSem==='Todos'   || s.semestre===selSem)
       && (selEst==='Todos'   || s.estado===selEst);
-  }).sort((a, b) => {
-    if (isIfoptec) {
-      const aIfop = a.instituicao === 'ifoptec' || CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(a.curso) || CURSOS_IFOPTEC.includes(a.curso);
-      const bIfop = b.instituicao === 'ifoptec' || CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(b.curso) || CURSOS_IFOPTEC.includes(b.curso);
-      if (aIfop && !bIfop) return -1;
-      if (!aIfop && bIfop) return 1;
-    }
-    return 0;
   });
 
   return (
@@ -463,15 +458,20 @@ function TabSalasVirtuais({ user, isIfoptec }) {
           </div>
           <select className="ava-select" value={selCurso} onChange={e=>setSelCurso(e.target.value)}>
             <option value="Todos">Todos os Cursos</option>
-            <optgroup label="🏥 Cursos Técnicos Médios IFOPTEC">
-              {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c=><option key={c} value={c}>{c}</option>)}
-            </optgroup>
-            <optgroup label="🎓 Cursos de Licenciatura ISPOTEC">
-              {CURSOS_ISPOTEC.map(c=><option key={c} value={c}>{c}</option>)}
-            </optgroup>
-            {CURSOS_IFOPTEC.filter(c=>!CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).length > 0 && (
-              <optgroup label="⚡ Curta Duração IFOPTEC">
-                {CURSOS_IFOPTEC.filter(c=>!CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).map(c=><option key={c} value={c}>{c}</option>)}
+            {isIfoptec ? (
+              <>
+                <optgroup label="🏥 Cursos Técnicos Médios IFOPTEC">
+                  {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c=><option key={c} value={c}>{c}</option>)}
+                </optgroup>
+                {CURSOS_IFOPTEC.filter(c=>!CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).length > 0 && (
+                  <optgroup label="⚡ Curta Duração IFOPTEC">
+                    {CURSOS_IFOPTEC.filter(c=>!CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).map(c=><option key={c} value={c}>{c}</option>)}
+                  </optgroup>
+                )}
+              </>
+            ) : (
+              <optgroup label="🎓 Cursos ISPOTEC (Ensino Superior)">
+                {CURSOS_ISPOTEC.map(c=><option key={c} value={c}>{c}</option>)}
               </optgroup>
             )}
           </select>
@@ -571,19 +571,11 @@ function TabSalasVirtuais({ user, isIfoptec }) {
                         <optgroup label="⚡ Curta Duração IFOPTEC">
                           {CURSOS_IFOPTEC.filter(c=>!CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).map(c=><option key={c} value={c}>{c}</option>)}
                         </optgroup>
-                        <optgroup label="🎓 Cursos de Licenciatura ISPOTEC">
-                          {CURSOS_ISPOTEC.map(c=><option key={c} value={c}>{c}</option>)}
-                        </optgroup>
                       </>
                     ) : (
-                      <>
-                        <optgroup label="🎓 Cursos de Licenciatura ISPOTEC">
-                          {CURSOS_ISPOTEC.map(c=><option key={c} value={c}>{c}</option>)}
-                        </optgroup>
-                        <optgroup label="🏥 Cursos Técnicos Médios IFOPTEC">
-                          {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c=><option key={c} value={c}>{c}</option>)}
-                        </optgroup>
-                      </>
+                      <optgroup label="🎓 Cursos ISPOTEC (Ensino Superior)">
+                        {CURSOS_ISPOTEC.map(c=><option key={c} value={c}>{c}</option>)}
+                      </optgroup>
                     )}
                   </select>
                 </div>
@@ -1360,7 +1352,7 @@ function TabMeuCurso({ user, isIfoptec }) {
   // Curso do utilizador (estudante vê só o seu; admin/docente pode seleccionar)
   const cursosDisponiveis = isIfoptec
     ? [...CURSOS_TECNICOS_MEDIOS_IFOPTEC, ...CURSOS_IFOPTEC.filter(c => !CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c))]
-    : [...CURSOS_ISPOTEC, ...CURSOS_TECNICOS_MEDIOS_IFOPTEC];
+    : [...CURSOS_ISPOTEC];
 
   const userCurso = user?.curso || user?.cursos_associados?.[0] || '';
   const defaultCurso = isEstudante ? userCurso : (isIfoptec ? CURSOS_TECNICOS_MEDIOS_IFOPTEC[0] : CURSOS_ISPOTEC[0]);
@@ -1400,7 +1392,7 @@ function TabMeuCurso({ user, isIfoptec }) {
 
   // Estrutura curricular e informações gerais
   const estrutura   = cursoSel ? getEstruturaCurricular(cursoSel) : null;
-  const infoGerais  = cursoSel ? getInformacoesGeraisPadrao(cursoSel) : null;
+  const infoGerais  = cursoSel ? getInformacoesGeraisPadrao(cursoSel, isIfoptec) : null;
   const anosDisponiveis = estrutura?.anos || [];
   const anoData     = anosDisponiveis.find(a => a.ano === anoSel) || anosDisponiveis[0];
   const semData     = anoData?.semestres?.find(s => s.semestre === semSel) || anoData?.semestres?.[0];
@@ -1691,19 +1683,11 @@ function TabMeuCurso({ user, isIfoptec }) {
                   <optgroup label="⚡ Curta Duração IFOPTEC">
                     {CURSOS_IFOPTEC.filter(c => !CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(c)).map(c => <option key={c} value={c}>{c}</option>)}
                   </optgroup>
-                  <optgroup label="🎓 Licenciaturas ISPOTEC">
-                    {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
                 </>
               ) : (
-                <>
-                  <optgroup label="🎓 Licenciaturas ISPOTEC">
-                    {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
-                  <optgroup label="🏥 Técnicos Médios IFOPTEC">
-                    {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
-                </>
+                <optgroup label="🎓 Cursos ISPOTEC (Ensino Superior)">
+                  {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                </optgroup>
               )}
             </select>
           </div>
@@ -1728,7 +1712,7 @@ function TabMeuCurso({ user, isIfoptec }) {
           <div style={{ background: 'linear-gradient(135deg,#1e1b4b,#312e81,#4338ca)', borderRadius: '14px', padding: '1.5rem 1.75rem', color: '#fff', marginBottom: '1.25rem', boxShadow: '0 8px 20px -5px rgba(49,46,129,.25)', position: 'relative', overflow: 'hidden' }}>
             <div style={{ position: 'absolute', right: '15px', bottom: '-10px', fontSize: '6rem', opacity: .07, pointerEvents: 'none' }}>🎓</div>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem', background: 'rgba(255,255,255,.18)', border: '1px solid rgba(255,255,255,.3)', padding: '.25rem .75rem', borderRadius: '20px', fontSize: '.75rem', fontWeight: 700, letterSpacing: '.5px', textTransform: 'uppercase', marginBottom: '.75rem' }}>
-              {CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(cursoSel) ? '🏥 IFOPTEC — TÉCNICO MÉDIO' : '🎓 ISPOTEC — LICENCIATURA'}
+              {isIfoptec ? '🏥 IFOPTEC — TÉCNICO MÉDIO' : '🎓 ISPOTEC — ENSINO SUPERIOR'}
             </div>
             <h2 style={{ margin: '0 0 .3rem', fontSize: '1.4rem', fontWeight: 800, lineHeight: 1.2 }}>{cursoSel}</h2>
             <div style={{ fontSize: '.88rem', color: 'rgba(255,255,255,.85)', display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>

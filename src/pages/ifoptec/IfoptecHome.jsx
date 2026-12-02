@@ -9,8 +9,7 @@ import {
 } from '../../services/homeschoolService';
 
 export default function IfoptecHome() {
-  const { user, isAuthenticated } = useAuth();
-  const { switchInstitution } = useInstitution();
+  const { isAuthenticated } = useAuth();
   const [selectedCategoria, setSelectedCategoria] = useState('todos');
   const [modalCurso, setModalCurso] = useState(null);
   const [inscricaoSuccess, setInscricaoSuccess] = useState(false);
@@ -702,25 +701,14 @@ export default function IfoptecHome() {
               🎓 Ver Cursos Oferecidos
             </a>
             {!isAuthenticated ? (
-              <Link to="/auth/login" className="btn-ifoptec-secondary">
+              <Link to="/ifoptec/auth/login" className="btn-ifoptec-secondary">
                 🔑 Entrar na Plataforma
               </Link>
             ) : (
-              <Link to="/dashboard" className="btn-ifoptec-secondary">
+              <Link to="/ifoptec/dashboard" className="btn-ifoptec-secondary">
                 📊 Ir para Painel Principal
               </Link>
             )}
-          </div>
-
-          <div className="institution-switch-banner">
-            <span>Esta plataforma integra o <strong>ISPOTEC</strong> e o <strong>IFOPTEC</strong>.</span>
-            <span
-              onClick={() => switchInstitution('ispotec')}
-              className="institution-switch-link"
-              title="Aceder ao portal do Ensino Superior ISPOTEC"
-            >
-              Aceder ao ISPOTEC Superior →
-            </span>
           </div>
         </div>
       </section>

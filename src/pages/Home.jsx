@@ -1,11 +1,18 @@
 import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { useInstitution } from '../context/InstitutionContext';
 import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
 import { DIGITAL_LAB_CATEGORIES } from './laboratorio/LaboratorioVirtual';
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
+  const { isIfoptec } = useInstitution();
+
+  // Se a instituição activa for IFOPTEC, apresentar exclusivamente o portal IFOPTEC
+  if (isIfoptec) {
+    return <Navigate to={isAuthenticated ? '/ifoptec/dashboard' : '/ifoptec'} replace />;
+  }
 
   // Utilizadores autenticados (Estudante, Docente, Admin) são encaminhados directamente para o Dashboard
   if (isAuthenticated) {
@@ -474,28 +481,14 @@ export default function Home() {
               Estrutura Institucional
             </span>
             <h2 className="features-title" style={{ margin: '0 0 0.5rem 0' }}>
-              Módulos Centrais ISPOTEC &amp; IFOPTEC
+              Módulos Centrais ISPOTEC
             </h2>
             <p className="features-subtitle" style={{ margin: 0 }}>
-              Ensino de excelência, extensão comunitária, investigação científica, inovação tecnológica e formação técnica
+              Ensino superior de excelência, extensão comunitária, investigação científica, inovação tecnológica e aprendizagem virtual
             </p>
           </div>
 
           <div className="enterprise-module-grid">
-            {/* IFOPTEC Card in the Grid */}
-            <Link to="/ifoptec" className="enterprise-module-card" style={{ borderColor: '#0284c7', background: 'linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%)' }}>
-              <div className="module-card-top">
-                <div className="module-card-icon" style={{ background: '#e0f2fe', color: '#0284c7' }}>🏥</div>
-                <span className="module-card-badge" style={{ background: '#0284c7', color: '#fff' }}>IFOPTEC Online</span>
-              </div>
-              <h3 className="module-card-title">IFOPTEC (Ensino Médio &amp; Saúde)</h3>
-              <p className="module-card-desc">Cursos Técnicos Médios de 3 anos e Curta Duração de 6 meses (Medicina Geral, Enfermagem, Farmácia, Socorrismo).</p>
-              <div className="module-card-footer">
-                <span style={{ color: '#0284c7', fontWeight: 700 }}>Conhecer IFOPTEC</span>
-                <span>→</span>
-              </div>
-            </Link>
-
             <Link to="/ensino" className="enterprise-module-card">
               <div className="module-card-top">
                 <div className="module-card-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>🎓</div>
@@ -688,7 +681,7 @@ export default function Home() {
         {!isAuthenticated && (
           <section className="cta">
             <h2 className="cta-title">Pronto para começar?</h2>
-            <p className="cta-text">Junte-se à comunidade ISPOTEC &amp; IFOPTEC e potencialize a sua aprendizagem</p>
+            <p className="cta-text">Junte-se à comunidade ISPOTEC e potencialize a sua aprendizagem</p>
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
               <Link to="/auth/register" className="btn btn-success" style={{ padding: '0.9rem 2.5rem', fontSize: '1rem' }}>
                 Criar Conta Grátis

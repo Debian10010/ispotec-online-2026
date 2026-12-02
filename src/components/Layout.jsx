@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useInstitution } from '../context/InstitutionContext';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import Footer from './Footer';
@@ -8,6 +9,7 @@ import FloatingChatbot from './FloatingChatbot';
 
 export default function Layout({ children }) {
   const location = useLocation();
+  const { institution } = useInstitution();
 
   // Desktop sidebar collapse state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -106,11 +108,11 @@ export default function Layout({ children }) {
 
       {/* Floating WhatsApp Action */}
       <a
-        href="https://api.whatsapp.com/send/?phone=258878787442&text&type=phone_number&app_absent=0"
+        href={`https://api.whatsapp.com/send/?phone=${institution.contacts.whatsapp}&text&type=phone_number&app_absent=0`}
         target="_blank"
         rel="noreferrer"
         className="whatsapp-fixed"
-        title="Falar no WhatsApp (878787442)"
+        title={`Falar no WhatsApp (${institution.contacts.phones[0]})`}
         aria-label="Contactar via WhatsApp"
       >
         💬

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useInstitution } from '../../context/InstitutionContext';
 import { userService } from '../../services/userService';
 import { auditLogService } from '../../services/auditLogService';
 import { api, getFileUrl } from '../../services/api';
@@ -8,6 +9,7 @@ import { CURSOS_ISPOTEC, CURSOS_TECNICOS_MEDIOS_IFOPTEC } from '../../services/h
 
 export default function UsersList() {
   const { user: currentUser, isAdmin } = useAuth();
+  const { isIfoptec } = useInstitution();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -169,8 +171,8 @@ export default function UsersList() {
       email: '',
       password: generated,
       tipo: 'estudante',
-      curso: CURSOS_ISPOTEC[0] || '',
-      nivel_academico: 'licenciatura',
+      curso: (isIfoptec ? CURSOS_TECNICOS_MEDIOS_IFOPTEC[0] : CURSOS_ISPOTEC[0]) || '',
+      nivel_academico: isIfoptec ? 'tecnico_medio' : 'licenciatura',
       telefone: '',
       numero_estudante: `EST-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
       status: 'aprovado',
@@ -777,12 +779,15 @@ export default function UsersList() {
                   onChange={(e) => setCursoFiltro(e.target.value)}
                 >
                   <option value="">Todos os Cursos</option>
-                  <optgroup label="Licenciaturas ISPOTEC">
-                    {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
-                  <optgroup label="Técnicos Médios IFOPTEC">
-                    {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                  </optgroup>
+                  {isIfoptec ? (
+                    <optgroup label="Técnicos Médios IFOPTEC">
+                      {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                    </optgroup>
+                  ) : (
+                    <optgroup label="Cursos ISPOTEC">
+                      {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                    </optgroup>
+                  )}
                 </select>
               </div>
 
@@ -1110,12 +1115,15 @@ export default function UsersList() {
                           onChange={(e) => setAddForm({ ...addForm, curso: e.target.value })}
                         >
                           <option value="">-- Seleccione o Curso --</option>
-                          <optgroup label="Licenciaturas ISPOTEC">
-                            {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                          </optgroup>
-                          <optgroup label="Técnicos Médios IFOPTEC">
-                            {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                          </optgroup>
+                          {isIfoptec ? (
+                            <optgroup label="Técnicos Médios IFOPTEC">
+                              {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                            </optgroup>
+                          ) : (
+                            <optgroup label="Cursos ISPOTEC">
+                              {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                            </optgroup>
+                          )}
                         </select>
                       </div>
 
@@ -1323,12 +1331,15 @@ export default function UsersList() {
                           onChange={(e) => setEditForm({ ...editForm, curso: e.target.value })}
                         >
                           <option value="">-- Seleccione o Curso --</option>
-                          <optgroup label="Licenciaturas ISPOTEC">
-                            {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                          </optgroup>
-                          <optgroup label="Técnicos Médios IFOPTEC">
-                            {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
-                          </optgroup>
+                          {isIfoptec ? (
+                            <optgroup label="Técnicos Médios IFOPTEC">
+                              {CURSOS_TECNICOS_MEDIOS_IFOPTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                            </optgroup>
+                          ) : (
+                            <optgroup label="Cursos ISPOTEC">
+                              {CURSOS_ISPOTEC.map(c => <option key={c} value={c}>{c}</option>)}
+                            </optgroup>
+                          )}
                         </select>
                       </div>
 

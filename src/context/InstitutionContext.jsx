@@ -20,7 +20,7 @@ export const INSTITUTIONS_DATA = {
     contacts: {
       phones: ['878787442', '877906666', '873045610'],
       whatsapp: '258878787442',
-      email: 'ifoptec.politecnica@gmail.com',
+      email: 'ispotec.politecnica@gmail.com',
       locations: ['Moçambique']
     }
   },
@@ -89,11 +89,43 @@ export function InstitutionProvider({ children }) {
     } catch (_) {}
 
     if (validId === 'ifoptec') {
-      if (!location.pathname.startsWith('/ifoptec')) {
+      if (location.pathname.startsWith('/dashboard/feed')) {
+        navigate('/ifoptec/feed');
+      } else if (location.pathname.startsWith('/dashboard/chat-global')) {
+        navigate('/ifoptec/chat-global');
+      } else if (location.pathname.startsWith('/dashboard')) {
+        navigate('/ifoptec/dashboard');
+      } else if (location.pathname.startsWith('/homeschool') || location.pathname.startsWith('/ava')) {
+        navigate('/ifoptec/homeschool');
+      } else if (location.pathname.startsWith('/ensino')) {
+        navigate('/ifoptec/ensino');
+      } else if (location.pathname.startsWith('/chatbot')) {
+        navigate('/ifoptec/chatbot');
+      } else if (location.pathname.startsWith('/auth/login')) {
+        navigate('/ifoptec/auth/login');
+      } else if (location.pathname.startsWith('/auth/register')) {
+        navigate('/ifoptec/auth/register');
+      } else if (!location.pathname.startsWith('/ifoptec')) {
         navigate('/ifoptec');
       }
     } else {
-      if (location.pathname.startsWith('/ifoptec')) {
+      if (location.pathname.startsWith('/ifoptec/feed')) {
+        navigate('/dashboard/feed');
+      } else if (location.pathname.startsWith('/ifoptec/chat-global')) {
+        navigate('/dashboard/chat-global');
+      } else if (location.pathname.startsWith('/ifoptec/dashboard')) {
+        navigate('/dashboard');
+      } else if (location.pathname.startsWith('/ifoptec/homeschool') || location.pathname.startsWith('/ifoptec/ava')) {
+        navigate('/homeschool');
+      } else if (location.pathname.startsWith('/ifoptec/ensino')) {
+        navigate('/ensino');
+      } else if (location.pathname.startsWith('/ifoptec/chatbot')) {
+        navigate('/chatbot');
+      } else if (location.pathname.startsWith('/ifoptec/auth/login')) {
+        navigate('/auth/login');
+      } else if (location.pathname.startsWith('/ifoptec/auth/register')) {
+        navigate('/auth/register');
+      } else if (location.pathname.startsWith('/ifoptec')) {
         navigate('/');
       }
     }

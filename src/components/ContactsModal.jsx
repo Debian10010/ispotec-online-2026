@@ -1,13 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { useInstitution } from '../context/InstitutionContext';
 
 export default function ContactsModal({ isOpen, onClose }) {
   const { isIfoptec, institution } = useInstitution();
-  const [activeTab, setActiveTab] = useState(isIfoptec ? 'ifoptec' : 'ispotec');
-
-  useEffect(() => {
-    setActiveTab(isIfoptec ? 'ifoptec' : 'ispotec');
-  }, [isIfoptec]);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -31,7 +26,7 @@ export default function ContactsModal({ isOpen, onClose }) {
         <div className="contacts-modal-header">
           <h3 className="contacts-modal-title">
             <span>📞</span>
-            <span>Contactos Oficiais Multi-Institucionais</span>
+            <span>Contactos Oficiais — {institution.shortName}</span>
           </h3>
           <button
             type="button"
@@ -44,45 +39,7 @@ export default function ContactsModal({ isOpen, onClose }) {
         </div>
 
         <div className="contacts-modal-body">
-          {/* Institution selector tabs */}
-          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem' }}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ispotec')}
-              style={{
-                flex: 1,
-                padding: '0.5rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: activeTab === 'ispotec' ? '#0055a4' : '#f8fafc',
-                color: activeTab === 'ispotec' ? 'white' : '#475569',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: 'pointer'
-              }}
-            >
-              🏛️ ISPOTEC (Superior)
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('ifoptec')}
-              style={{
-                flex: 1,
-                padding: '0.5rem 0.75rem',
-                borderRadius: '8px',
-                border: '1px solid #cbd5e1',
-                background: activeTab === 'ifoptec' ? '#02529c' : '#f8fafc',
-                color: activeTab === 'ifoptec' ? 'white' : '#475569',
-                fontWeight: 700,
-                fontSize: '0.85rem',
-                cursor: 'pointer'
-              }}
-            >
-              🏥 IFOPTEC (Médio)
-            </button>
-          </div>
-
-          {activeTab === 'ifoptec' ? (
+          {isIfoptec ? (
             <>
               {/* IFOPTEC Numbers */}
               <div className="official-numbers-banner" style={{ background: 'linear-gradient(135deg, #02529c, #002f5e)' }}>
@@ -207,13 +164,13 @@ export default function ContactsModal({ isOpen, onClose }) {
                   <div className="contact-tile-action">Ligar ↗</div>
                 </a>
 
-                <a href="mailto:ifoptec.politecnica@gmail.com" className="contact-tile">
+                <a href="mailto:ispotec.politecnica@gmail.com" className="contact-tile">
                   <div className="contact-tile-icon" style={{ background: '#fee2e2', color: '#dc2626' }}>
                     ✉️
                   </div>
                   <div className="contact-tile-info">
                     <div className="contact-tile-label">Correio Eletrónico Institucional</div>
-                    <div className="contact-tile-value">ifoptec.politecnica@gmail.com</div>
+                    <div className="contact-tile-value">ispotec.politecnica@gmail.com</div>
                   </div>
                   <div className="contact-tile-action">Enviar Email ↗</div>
                 </a>

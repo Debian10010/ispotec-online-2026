@@ -4,7 +4,7 @@ import { useInstitution } from '../context/InstitutionContext';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
-  const { isIfoptec, institution, switchInstitution } = useInstitution();
+  const { isIfoptec, institution } = useInstitution();
 
   return (
     <footer>
@@ -17,40 +17,9 @@ export default function Footer() {
                 <p className="footer-desc">
                   {institution.tagline}
                 </p>
-                <div style={{ marginTop: '0.75rem', display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <button
-                    type="button"
-                    onClick={() => switchInstitution('ispotec')}
-                    style={{
-                      background: !isIfoptec ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)',
-                      border: '1px solid rgba(255,255,255,0.3)',
-                      color: 'white',
-                      padding: '0.3rem 0.65rem',
-                      borderRadius: '15px',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    🏛️ ISPOTEC (Superior)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => switchInstitution('ifoptec')}
-                    style={{
-                      background: isIfoptec ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.08)',
-                      border: '1px solid rgba(255,255,255,0.3)',
-                      color: 'white',
-                      padding: '0.3rem 0.65rem',
-                      borderRadius: '15px',
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    🏥 IFOPTEC (Médio)
-                  </button>
-                </div>
+                <p style={{ fontSize: '0.78rem', color: '#94a3b8', marginTop: '0.4rem', marginBottom: 0 }}>
+                  {institution.fullName}
+                </p>
               </div>
             </div>
 
@@ -102,9 +71,9 @@ export default function Footer() {
                       <span className="footer-icon">📱</span>
                       <span>Telefone: 873045610</span>
                     </a>
-                    <a href="mailto:ifoptec.politecnica@gmail.com" className="footer-contact-link">
+                    <a href="mailto:ispotec.politecnica@gmail.com" className="footer-contact-link">
                       <span className="footer-icon">✉️</span>
-                      <span>Email Geral</span>
+                      <span>ispotec.politecnica@gmail.com</span>
                     </a>
                   </>
                 )}
@@ -114,47 +83,73 @@ export default function Footer() {
             <div className="footer-column">
               <h4 className="footer-title">Plataformas &amp; AVA</h4>
               <div className="footer-links">
-                <Link to="/ifoptec/cursos" className="footer-contact-link">
-                  <span className="footer-icon">🩺</span>
-                  <span>Cursos Médios IFOPTEC</span>
-                </Link>
-                <Link to="/ensino" className="footer-contact-link">
-                  <span className="footer-icon">📚</span>
-                  <span>Planos &amp; Ensino</span>
-                </Link>
-                <Link to="/homeschool" className="footer-contact-link">
-                  <span className="footer-icon">🏫</span>
-                  <span>Ambiente Virtual (AVA)</span>
-                </Link>
-                <a href="https://sisga.ispotec.ac.mz/" target="_blank" rel="noreferrer" className="footer-contact-link">
-                  <span className="footer-icon">📊</span>
-                  <span>SISGA Académico</span>
-                </a>
+                {isIfoptec ? (
+                  <>
+                    <Link to="/ifoptec/cursos" className="footer-contact-link">
+                      <span className="footer-icon">🩺</span>
+                      <span>Cursos Médios IFOPTEC</span>
+                    </Link>
+                    <Link to="/ifoptec/homeschool" className="footer-contact-link">
+                      <span className="footer-icon">🏫</span>
+                      <span>Ambiente Virtual (AVA)</span>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link to="/ensino" className="footer-contact-link">
+                      <span className="footer-icon">📚</span>
+                      <span>Planos &amp; Ensino</span>
+                    </Link>
+                    <Link to="/homeschool" className="footer-contact-link">
+                      <span className="footer-icon">🏫</span>
+                      <span>Ambiente Virtual (AVA)</span>
+                    </Link>
+                    <a href="https://sisga.ispotec.ac.mz/" target="_blank" rel="noreferrer" className="footer-contact-link">
+                      <span className="footer-icon">📊</span>
+                      <span>SISGA Académico</span>
+                    </a>
+                  </>
+                )}
               </div>
             </div>
 
             <div className="footer-column">
               <h4 className="footer-title">Polos &amp; Bibliotecas</h4>
               <div className="footer-links">
-                <a href="https://files.fm/u/5ba9773fmx" target="_blank" rel="noreferrer" className="footer-contact-link">
-                  <span className="footer-icon">📓</span>
-                  <span>Biblioteca Ensino Médio</span>
-                </a>
-                <a href="https://files.fm/u/3kdkcxhqjs" target="_blank" rel="noreferrer" className="footer-contact-link">
-                  <span className="footer-icon">📕</span>
-                  <span>Biblioteca Ensino Superior</span>
-                </a>
-                <span className="footer-contact-link" style={{ cursor: 'default', color: '#94a3b8' }}>
-                  <span className="footer-icon">📍</span>
-                  <span>Matola-Rio (Rua Mozal)</span>
-                </span>
+                {isIfoptec ? (
+                  <>
+                    <a href="https://files.fm/u/5ba9773fmx" target="_blank" rel="noreferrer" className="footer-contact-link">
+                      <span className="footer-icon">📓</span>
+                      <span>Biblioteca Ensino Médio</span>
+                    </a>
+                    <span className="footer-contact-link" style={{ cursor: 'default', color: '#94a3b8' }}>
+                      <span className="footer-icon">📍</span>
+                      <span>Matola-Rio (Rua da Mozal)</span>
+                    </span>
+                    <span className="footer-contact-link" style={{ cursor: 'default', color: '#94a3b8' }}>
+                      <span className="footer-icon">📍</span>
+                      <span>Marracuene (Ricatla)</span>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <a href="https://files.fm/u/3kdkcxhqjs" target="_blank" rel="noreferrer" className="footer-contact-link">
+                      <span className="footer-icon">📕</span>
+                      <span>Biblioteca Ensino Superior</span>
+                    </a>
+                    <span className="footer-contact-link" style={{ cursor: 'default', color: '#94a3b8' }}>
+                      <span className="footer-icon">📍</span>
+                      <span>Matola-Rio (Rua Mozal)</span>
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
 
           <div className="footer-bottom">
             <div className="footer-bottom-left">
-              <p>&copy; {currentYear} {institution.name} — Plataforma Multi-Institucional (ISPOTEC &amp; IFOPTEC). Todos os direitos reservados.</p>
+              <p>&copy; {currentYear} {institution.name}. Todos os direitos reservados.</p>
               <div className="footer-location">
                 <span className="location-icon">📍</span>
                 <span>Matola-Rio, Rua da Mozal — Moçambique</span>
@@ -163,11 +158,17 @@ export default function Footer() {
 
             <div className="footer-bottom-right">
               <div className="footer-social">
-                <a href="https://web.facebook.com/ISPOTEC/" target="_blank" rel="noreferrer" className="social-link" title="Facebook">
-                  <span className="social-icon">📘</span>
-                  <span className="social-text">Facebook</span>
-                </a>
-                <a href="mailto:ifoptec.politecnica@gmail.com" className="social-link" title="Email">
+                {!isIfoptec && (
+                  <a href="https://web.facebook.com/ISPOTEC/" target="_blank" rel="noreferrer" className="social-link" title="Facebook">
+                    <span className="social-icon">📘</span>
+                    <span className="social-text">Facebook</span>
+                  </a>
+                )}
+                <a
+                  href={`mailto:${institution.contacts.email}`}
+                  className="social-link"
+                  title="Email"
+                >
                   <span className="social-icon">✉️</span>
                   <span className="social-text">Email</span>
                 </a>

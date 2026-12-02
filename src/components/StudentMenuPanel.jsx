@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useInstitution } from '../context/InstitutionContext';
 import { authService } from '../services/authService';
 import { ensinoService } from '../services/ensinoService';
 import { CURRICULOS_POR_CURSO, getInformacoesGeraisPadrao } from '../services/curriculoService';
@@ -52,6 +53,7 @@ function parseLeadingNumber(text = '') {
 }
 
 export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = false }) {
+  const { isIfoptec } = useInstitution();
   const [liveUser, setLiveUser] = useState(user);
   const [dbCourse, setDbCourse] = useState(null);
   const [dbUCs, setDbUCs] = useState([]);
@@ -104,18 +106,18 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
   }, [user?.id]);
 
   const editalCourse = useMemo(
-    () => findMatchingItem(CURSOS_EDITAL_ISPOTEC, cursoInscrito, 'nome'),
-    [cursoInscrito]
+    () => (isIfoptec ? null : findMatchingItem(CURSOS_EDITAL_ISPOTEC, cursoInscrito, 'nome')),
+    [cursoInscrito, isIfoptec]
   );
 
   const ifoptecCourse = useMemo(
-    () => findMatchingItem(CURSOS_IFOPTEC_CATALOGO, cursoInscrito, 'nome'),
-    [cursoInscrito]
+    () => (isIfoptec ? findMatchingItem(CURSOS_IFOPTEC_CATALOGO, cursoInscrito, 'nome') : null),
+    [cursoInscrito, isIfoptec]
   );
 
   const ofertaCourse = useMemo(
-    () => findMatchingItem(OFERTA_FORMATIVA_ISPOTEC_2027, cursoInscrito, 'nome'),
-    [cursoInscrito]
+    () => (isIfoptec ? null : findMatchingItem(OFERTA_FORMATIVA_ISPOTEC_2027, cursoInscrito, 'nome')),
+    [cursoInscrito, isIfoptec]
   );
 
   const exactCurriculum = useMemo(
@@ -124,8 +126,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
   );
 
   const infoGerais = useMemo(
-    () => (cursoInscrito ? getInformacoesGeraisPadrao(cursoInscrito) : null),
-    [cursoInscrito]
+    () => (cursoInscrito ? getInformacoesGeraisPadrao(cursoInscrito, isIfoptec) : null),
+    [cursoInscrito, isIfoptec]
   );
 
   // Build organized curricular structure from real DB data first, then official curriculum
@@ -711,8 +713,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         <div className="student-card">
           <div className="student-card-head">
             <h3 className="student-card-title">🎓 Informação Simplificada do Curso</h3>
-            <Link to="/ensino" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}>
-              Ver Ensino →
+            <Link to={isIfoptec ? '/ifoptec/cursos' : '/ensino'} style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}>
+              {isIfoptec ? 'Ver Cursos →' : 'Ver Ensino →'}
             </Link>
           </div>
 
@@ -787,7 +789,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         <div className="student-card">
           <div className="student-card-head">
             <h3 className="student-card-title">📋 Sumário do Curso &amp; Estrutura Curricular</h3>
-            <Link to="/homeschool" style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}>
+            <Link to={isIfoptec ? '/ifoptec/homeschool' : '/homeschool'} style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}>
               Abrir AVA →
             </Link>
           </div>

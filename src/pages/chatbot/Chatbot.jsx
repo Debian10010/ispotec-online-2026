@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useInstitution } from '../../context/InstitutionContext';
 import { chatbotService } from '../../services/chatbotService';
 
 export default function Chatbot() {
@@ -8,6 +9,7 @@ export default function Chatbot() {
   const convParam = searchParams.get('conv');
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { isIfoptec } = useInstitution();
 
   const [conversas, setConversas] = useState([]);
   const [activeConv, setActiveConv] = useState(null);
@@ -452,7 +454,7 @@ export default function Chatbot() {
           </aside>
 
           <main className="chatbot-main">
-            {/* Direct Link Banner to Consultor Inteligente do ISPOTEC */}
+            {/* Direct Link Banner to Consultor Inteligente */}
             <div style={{
               background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)',
               color: '#ffffff',
@@ -467,7 +469,7 @@ export default function Chatbot() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                 <span style={{ fontSize: '1.2rem' }}>🌐</span>
                 <span>
-                  <strong>Consultor Inteligente do ISPOTEC:</strong> Aceda à plataforma web autónoma do assistente.
+                  <strong>{isIfoptec ? 'Consultor Inteligente:' : 'Consultor Inteligente do ISPOTEC:'}</strong> Aceda à plataforma web autónoma do assistente.
                 </span>
               </div>
               <a 
@@ -488,7 +490,7 @@ export default function Chatbot() {
                   boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
                 }}
               >
-                Abrir Consultor Inteligente do ISPOTEC ↗
+                {isIfoptec ? 'Abrir Consultor Inteligente ↗' : 'Abrir Consultor Inteligente do ISPOTEC ↗'}
               </a>
             </div>
 
@@ -606,7 +608,7 @@ export default function Chatbot() {
             className="btn btn-primary"
             style={{ textDecoration: 'none', padding: '0.5rem 1.5rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
           >
-            <i>🌐</i> Abrir Consultor Inteligente do ISPOTEC ↗
+            <i>🌐</i> {isIfoptec ? 'Abrir Consultor Inteligente ↗' : 'Abrir Consultor Inteligente do ISPOTEC ↗'}
           </a>
           <Link 
             to="/chatbot/ias-estudo" 

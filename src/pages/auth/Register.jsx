@@ -10,12 +10,11 @@ export default function Register() {
   const { register, isAuthenticated } = useAuth();
 
   if (isAuthenticated) {
-    return <Navigate to="/dashboard" replace />;
+    return <Navigate to={isIfoptec ? '/ifoptec/dashboard' : '/dashboard'} replace />;
   }
 
-  const initialInst = searchParams.get('instituicao') === 'ifoptec' || isIfoptec ? 'ifoptec' : 'ispotec';
+  const instituicao = searchParams.get('instituicao') === 'ifoptec' || isIfoptec ? 'ifoptec' : 'ispotec';
 
-  const [instituicao, setInstituicao] = useState(initialInst);
   const [formData, setFormData] = useState({
     nome: '',
     email: '',
@@ -23,7 +22,7 @@ export default function Register() {
     confirm_password: '',
     tipo: '',
     curso: '',
-    nivel_academico: initialInst === 'ifoptec' ? 'tecnico_medio' : ''
+    nivel_academico: instituicao === 'ifoptec' ? 'tecnico_medio' : 'licenciatura'
   });
 
   const [erro, setErro] = useState('');
@@ -31,26 +30,16 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    if (instituicao === 'ifoptec') {
-      if (!formData.nivel_academico || formData.nivel_academico === 'licenciatura' || formData.nivel_academico === 'mestrado') {
-        setFormData(prev => ({ ...prev, nivel_academico: 'tecnico_medio' }));
-      }
-    }
+    setFormData(prev => ({
+      ...prev,
+      curso: '',
+      nivel_academico: instituicao === 'ifoptec' ? 'tecnico_medio' : 'licenciatura'
+    }));
   }, [instituicao]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleInstituicaoChange = (e) => {
-    const val = e.target.value;
-    setInstituicao(val);
-    setFormData(prev => ({
-      ...prev,
-      curso: '',
-      nivel_academico: val === 'ifoptec' ? 'tecnico_medio' : 'licenciatura'
-    }));
   };
 
   const handleSubmit = async (e) => {
@@ -107,10 +96,10 @@ export default function Register() {
             style={{ height: '76px', width: 'auto', marginBottom: '1rem', borderRadius: instituicao === 'ifoptec' ? '50%' : '8px' }}
           />
           <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--isp-navy-950)', margin: '0 0 0.35rem' }}>
-            Registo Académico Multi-Instituição
+            Registo Académico — {institution.name}
           </h1>
           <p style={{ fontSize: '0.88rem', color: 'var(--isp-slate-500)', margin: 0 }}>
-            Plataforma Integrada ISPOTEC &amp; IFOPTEC Online
+            {institution.fullName}
           </p>
         </div>
 
@@ -127,35 +116,12 @@ export default function Register() {
               <div style={{ fontSize: '2rem', marginBottom: '0.5rem' }}>🎉</div>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 0.5rem' }}>Registo Submetido com Sucesso!</h3>
               <p style={{ fontSize: '0.88rem', margin: '0 0 1rem' }}>{sucesso}</p>
-              <Link to="/auth/login" className="btn btn-primary" style={{ textDecoration: 'none' }}>
+              <Link to={isIfoptec ? '/ifoptec/auth/login' : '/auth/login'} className="btn btn-primary" style={{ textDecoration: 'none' }}>
                 Ir para Iniciar Sessão
               </Link>
             </div>
           ) : (
             <form onSubmit={handleSubmit}>
-              {/* Institution Selection */}
-              <div className="form-group" style={{ marginBottom: '1.25rem' }}>
-                <label htmlFor="instituicao" style={{ fontWeight: 700, color: '#0055a4' }}>
-                  🏛️ Selecione a Instituição
-                </label>
-                <select
-                  id="instituicao"
-                  value={instituicao}
-                  onChange={handleInstituicaoChange}
-                  style={{
-                    width: '100%',
-                    padding: '0.65rem 0.8rem',
-                    borderRadius: '8px',
-                    border: '2px solid #bfdbfe',
-                    fontWeight: 600,
-                    fontSize: '0.92rem'
-                  }}
-                >
-                  <option value="ispotec">ISPOTEC Online — Instituto Superior Politécnico e de Tecnologias</option>
-                  <option value="ifoptec">IFOPTEC Online — Instituto de Formação Politécnica e de Tecnologias (Ensino Médio e Saúde)</option>
-                </select>
-              </div>
-
               <div className="form-group">
                 <label htmlFor="nome">Nome Completo *</label>
                 <input 
@@ -220,7 +186,6 @@ export default function Register() {
                         <option value="licenciatura">Licenciatura</option>
                         <option value="mestrado">Mestrado</option>
                         <option value="doutoramento">Doutoramento</option>
-                        <option value="tecnico">Técnico Médio</option>
                       </>
                     )}
                   </select>
