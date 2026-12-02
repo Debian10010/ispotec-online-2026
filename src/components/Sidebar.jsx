@@ -276,6 +276,18 @@ export default function Sidebar({
             <span className="sidebar-item-icon">🏫</span>
             <span className="sidebar-item-label">Ambiente Virtual de Aprendizagem</span>
           </Link>
+
+          <a
+            href="https://ispotec.coursify.me/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="sidebar-nav-item"
+            onClick={handleNavClick}
+            data-tooltip="Formação Online – ISPOTEC"
+          >
+            <span className="sidebar-item-icon">📚</span>
+            <span className="sidebar-item-label">Formação Online – ISPOTEC</span>
+          </a>
         </div>
 
         {/* ================= COMMUNICATION ================= */}
