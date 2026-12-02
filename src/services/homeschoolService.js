@@ -1138,6 +1138,20 @@ export const homeSchoolService = {
       console.error('Erro ao guardar conteúdo da sala:', e);
       return false;
     }
+  },
+
+  async getLabVirtualUrl(salaId) {
+    try {
+      const res = await api.get(`/homeschool/salas/${encodeURIComponent(salaId)}/lab-virtual-url`);
+      return res?.dados?.url || null;
+    } catch {
+      return null;
+    }
+  },
+
+  async updateLabVirtualUrl(salaId, url) {
+    const res = await api.put(`/homeschool/salas/${encodeURIComponent(salaId)}/lab-virtual-url`, { url });
+    return res;
   }
 };
 

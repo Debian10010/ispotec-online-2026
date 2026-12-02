@@ -512,11 +512,11 @@ export default function HomeSchoolSalaVirtual() {
   const queryId = searchParams.get('id');
   const actualId = groupId || queryId;
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAdmin: isAuthAdmin } = useAuth();
   const { isIfoptec } = useInstitution();
 
-  const isAdmin = user && (user.tipo === 'especialista' || user.tipo === 'admin');
-  const isDocente = user && (user.tipo === 'docente');
+  const isAdmin = Boolean(isAuthAdmin || (user && (user.tipo === 'especialista' || user.tipo === 'admin')));
+  const isDocente = Boolean(user && user.tipo === 'docente');
   const canManage = isAdmin || isDocente;
 
   const [sala, setSala] = useState(null);
@@ -548,8 +548,10 @@ export default function HomeSchoolSalaVirtual() {
   };
 
   // Modals state for adding/editing content
-  const [modalType, setModalType] = useState(null); // 'manual', 'guia', 'link', 'micro', 'aula', 'editPlanoAnalitico', 'editPlanoCurricular', 'editPlanoSocial', 'editLab', 'novasessao', 'sumario', 'reagendar', 'novatutoria', 'novasessaotutoria'
+  const [modalType, setModalType] = useState(null); // 'manual', 'guia', 'link', 'editLabVirtualUrl', 'micro', 'aula', 'editPlanoAnalitico', 'editPlanoCurricular', 'editPlanoSocial', 'editLab', 'novasessao', 'sumario', 'reagendar', 'novatutoria', 'novasessaotutoria'
   const [formData, setFormData] = useState({});
+  const [labUrlError, setLabUrlError] = useState('');
+  const [savingLabUrl, setSavingLabUrl] = useState(false);
 
   useEffect(() => {
     loadSalaData();
@@ -561,7 +563,23 @@ export default function HomeSchoolSalaVirtual() {
       const s = await homeSchoolService.getSalaById(actualId);
       if (s) {
         setSala(s);
-        const c = homeSchoolService.getSalaConteudo(s.id || s._id);
+        const salaId = s.id || s._id;
+        let c = homeSchoolService.getSalaConteudo(salaId);
+
+        // Sincronizar URL persistente do Ambiente de Laboratório Virtual ISPOTEC da base de dados
+        const persistedLabUrl = await homeSchoolService.getLabVirtualUrl(salaId);
+        if (persistedLabUrl && Array.isArray(c.linksVirtuais)) {
+          const updatedLinks = c.linksVirtuais.map((l) =>
+            l.id === 'link-2' || l.nome === 'Ambiente de Laboratório Virtual ISPOTEC'
+              ? { ...l, url: persistedLabUrl }
+              : l
+          );
+          c = { ...c, linksVirtuais: updatedLinks };
+          try {
+            localStorage.setItem(`ispotec_homeschool_sala_${salaId}`, JSON.stringify(c));
+          } catch (_) {}
+        }
+
         setConteudo(c);
 
         // Auto-register student presence
@@ -673,6 +691,48 @@ export default function HomeSchoolSalaVirtual() {
     };
     const updated = { ...conteudo, linksVirtuais: [newLink, ...(conteudo.linksVirtuais || [])] };
     handleSaveConteudo(updated, 'Link virtual adicionado com sucesso!');
+  };
+
+  const handleSaveLabVirtualUrl = async (e) => {
+    e.preventDefault();
+    if (!isAdmin) return;
+    setLabUrlError('');
+
+    const rawUrl = String(formData.url || '').trim();
+    let validatedUrl = '';
+    try {
+      const parsed = new URL(rawUrl);
+      if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || !parsed.hostname) {
+        throw new Error('Protocolo inválido');
+      }
+      validatedUrl = rawUrl;
+    } catch {
+      setLabUrlError('Introduza um URL válido iniciado por http:// ou https:// (ex: https://exemplo.com).');
+      return;
+    }
+
+    const salaId = sala?.id || sala?._id || actualId;
+    setSavingLabUrl(true);
+    try {
+      const res = await homeSchoolService.updateLabVirtualUrl(salaId, validatedUrl);
+      const savedUrl = res?.dados?.url || validatedUrl;
+      const updatedLinks = (conteudo.linksVirtuais || []).map((l) =>
+        l.id === formData.linkId || l.id === 'link-2' || l.nome === 'Ambiente de Laboratório Virtual ISPOTEC'
+          ? { ...l, url: savedUrl }
+          : l
+      );
+      const updatedConteudo = { ...conteudo, linksVirtuais: updatedLinks };
+      setConteudo(updatedConteudo);
+      try {
+        localStorage.setItem(`ispotec_homeschool_sala_${salaId}`, JSON.stringify(updatedConteudo));
+      } catch (_) {}
+      setModalType(null);
+      showFeedback('Endereço do Ambiente de Laboratório Virtual ISPOTEC actualizado com sucesso!', 'sucesso');
+    } catch (err) {
+      setLabUrlError(err?.message || 'Não foi possível guardar o URL na base de dados.');
+    } finally {
+      setSavingLabUrl(false);
+    }
   };
 
   // ── Handlers para Plano de Sessões & Sumários ───────────────────────────────
@@ -3107,7 +3167,10 @@ export default function HomeSchoolSalaVirtual() {
                 {filterByState(conteudo.linksVirtuais || []).length === 0 ? (
                   <p style={{ color: '#94a3b8', fontStyle: 'italic' }}>Nenhum link virtual registado.</p>
                 ) : (
-                  filterByState(conteudo.linksVirtuais || []).map(item => (
+                  filterByState(conteudo.linksVirtuais || []).map(item => {
+                    const isLabVirtualIspotec =
+                      item.id === 'link-2' || item.nome === 'Ambiente de Laboratório Virtual ISPOTEC';
+                    return (
                     <div className="item-box" key={item.id}>
                       <div className="item-header">
                         <div>
@@ -3120,22 +3183,39 @@ export default function HomeSchoolSalaVirtual() {
                             <span className={`badge-estado badge-${item.estado.toLowerCase()}`}>{item.estado}</span>
                           </div>
                         </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem('linksVirtuais', item.id)}
-                            style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                          >
-                            🗑️
-                          </button>
-                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          {isAdmin && isLabVirtualIspotec && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setLabUrlError('');
+                                setFormData({ linkId: item.id, nome: item.nome, url: item.url || '' });
+                                setModalType('editLabVirtualUrl');
+                              }}
+                              className="btn btn-secondary"
+                              style={{ fontSize: '0.78rem', padding: '0.3rem 0.7rem', fontWeight: 600 }}
+                              title="Editar endereço do Ambiente de Laboratório Virtual ISPOTEC (Apenas Administrador)"
+                            >
+                              ✏️ Editar URL
+                            </button>
+                          )}
+                          {canManage && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem('linksVirtuais', item.id)}
+                              style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                            >
+                              🗑️
+                            </button>
+                          )}
+                        </div>
                       </div>
                       <p className="item-desc">{item.descricao}</p>
                       <div style={{ marginTop: '0.75rem' }}>
                         <a
                           href={item.url}
                           target="_blank"
-                          rel="noreferrer"
+                          rel="noopener noreferrer"
                           className="btn btn-primary"
                           style={{ fontSize: '0.85rem', padding: '0.4rem 1rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                         >
@@ -3143,7 +3223,8 @@ export default function HomeSchoolSalaVirtual() {
                         </a>
                       </div>
                     </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             )}
@@ -3949,6 +4030,58 @@ export default function HomeSchoolSalaVirtual() {
                 <div className="modal-btns-hs">
                   <button type="button" className="btn btn-secondary" onClick={() => setModalType(null)}>Cancelar</button>
                   <button type="submit" className="btn btn-primary">Salvar Guia</button>
+                </div>
+              </form>
+            )}
+
+            {/* Modal Editar URL do Ambiente de Laboratório Virtual ISPOTEC (Apenas Administrador) */}
+            {modalType === 'editLabVirtualUrl' && isAdmin && (
+              <form onSubmit={handleSaveLabVirtualUrl}>
+                <h3 style={{ margin: '0 0 0.5rem', color: '#0f172a' }}>
+                  ⚙️ Configurar Endereço do Laboratório Virtual
+                </h3>
+                <p style={{ margin: '0 0 1rem', fontSize: '0.84rem', color: '#64748b' }}>
+                  {formData.nome || 'Ambiente de Laboratório Virtual ISPOTEC'}
+                </p>
+                {labUrlError && (
+                  <div style={{
+                    background: '#fef2f2',
+                    border: '1px solid #fecaca',
+                    color: '#991b1b',
+                    padding: '0.6rem 0.8rem',
+                    borderRadius: '8px',
+                    fontSize: '0.84rem',
+                    marginBottom: '0.85rem'
+                  }}>
+                    ⚠️ {labUrlError}
+                  </div>
+                )}
+                <div className="form-group-hs">
+                  <label>Novo URL de Acesso (http:// ou https://) *</label>
+                  <input
+                    type="url"
+                    className="form-input-hs"
+                    placeholder="https://..."
+                    required
+                    value={formData.url || ''}
+                    onChange={(e) => {
+                      setLabUrlError('');
+                      setFormData({ ...formData, url: e.target.value });
+                    }}
+                  />
+                </div>
+                <div className="modal-btns-hs">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() => setModalType(null)}
+                    disabled={savingLabUrl}
+                  >
+                    Cancelar
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={savingLabUrl}>
+                    {savingLabUrl ? 'A guardar...' : 'Guardar Endereço'}
+                  </button>
                 </div>
               </form>
             )}
