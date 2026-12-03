@@ -176,6 +176,64 @@ export function getInformacoesGeraisPadrao(cursoNome, isIfoptec = false) {
 
 // Estruturas Curriculares Detalhadas por Curso
 export const CURRICULOS_POR_CURSO = {
+  'Mestrado em Saúde Pública': {
+    duracaoAnos: 2,
+    totalSemestres: 4,
+    nivel: 'Mestrado',
+    grau: 'Mestre em Saúde Pública',
+    cargaHorariaTotal: '1.200 Horas',
+    anos: [
+      {
+        ano: 1,
+        titulo: '1.º Ano',
+        semestres: [
+          {
+            semestre: 1,
+            titulo: '1.º Semestre',
+            modulos: [
+              { id: 'msp-1-1-epi', nome: 'Epidemiologia Avançada e Vigilância em Saúde', codigo: 'MSP-101', docente: 'Prof. Dr. Armando Guebuza', cargaHoraria: '64h', estado: 'Disponível' },
+              { id: 'msp-1-1-bio', nome: 'Bioestatística Aplicada às Ciências da Saúde', codigo: 'MSP-102', docente: 'Prof.ª Dra. Helena Mucavele', cargaHoraria: '64h', estado: 'Disponível' },
+              { id: 'msp-1-1-pol', nome: 'Políticas Públicas e Determinantes Sociais da Saúde', codigo: 'MSP-103', docente: 'Prof. Dr. Samuel Chissano', cargaHoraria: '56h', estado: 'Disponível' },
+              { id: 'msp-1-1-met', nome: 'Metodologia de Investigação Científica em Saúde', codigo: 'MSP-104', docente: 'Prof.ª Dra. Lúcia Nhantumbo', cargaHoraria: '56h', estado: 'Disponível' }
+            ]
+          },
+          {
+            semestre: 2,
+            titulo: '2.º Semestre',
+            modulos: [
+              { id: 'msp-1-2-sis', nome: 'Planeamento e Gestão de Sistemas de Saúde', codigo: 'MSP-105', docente: 'Prof. Dr. Samuel Chissano', cargaHoraria: '64h', estado: 'Disponível' },
+              { id: 'msp-1-2-amb', nome: 'Saúde Ambiental, Ocupacional e Biossegurança', codigo: 'MSP-106', docente: 'Prof. Dr. Armando Guebuza', cargaHoraria: '60h', estado: 'Disponível' },
+              { id: 'msp-1-2-eco', nome: 'Economia da Saúde e Financiamento Sanitário', codigo: 'MSP-107', docente: 'Prof. Msc. Carlos Mondlane', cargaHoraria: '56h', estado: 'Disponível' },
+              { id: 'msp-1-2-inf', nome: 'Sistemas de Informação e Transformação Digital em Saúde', codigo: 'MSP-108', docente: 'Prof.ª Dra. Helena Mucavele', cargaHoraria: '56h', estado: 'Disponível' }
+            ]
+          }
+        ]
+      },
+      {
+        ano: 2,
+        titulo: '2.º Ano',
+        semestres: [
+          {
+            semestre: 3,
+            titulo: '3.º Semestre',
+            modulos: [
+              { id: 'msp-2-3-prom', nome: 'Promoção da Saúde e Saúde Materno-Infantil Comunitária', codigo: 'MSP-201', docente: 'Prof.ª Dra. Lúcia Nhantumbo', cargaHoraria: '64h', estado: 'Disponível' },
+              { id: 'msp-2-3-aval', nome: 'Monitoria e Avaliação de Programas e Projectos de Saúde', codigo: 'MSP-202', docente: 'Prof. Dr. Samuel Chissano', cargaHoraria: '64h', estado: 'Disponível' },
+              { id: 'msp-2-3-sem', nome: 'Seminário de Investigação e Projecto de Dissertação', codigo: 'MSP-203', docente: 'Corpo Docente de Pós-Graduação', cargaHoraria: '80h', estado: 'Disponível' }
+            ]
+          },
+          {
+            semestre: 4,
+            titulo: '4.º Semestre',
+            modulos: [
+              { id: 'msp-2-4-est', nome: 'Prática Avançada de Intervenção em Saúde Pública', codigo: 'MSP-204', docente: 'Comissão Científica de Saúde Pública', cargaHoraria: '120h', estado: 'Disponível' },
+              { id: 'msp-2-4-tcc', nome: 'Elaboração e Defesa de Dissertação / Trabalho de Conclusão de Curso (TCC)', codigo: 'MSP-205', docente: 'Júri Académico de Mestrado', cargaHoraria: '396h', estado: 'Disponível' }
+            ]
+          }
+        ]
+      }
+    ]
+  },
   'Licenciatura em Tecnologias de Informação': {
     duracaoAnos: 4,
     nivel: 'Licenciatura (Ensino Superior)',
@@ -1082,38 +1140,158 @@ export const CURRICULOS_POR_CURSO = {
   }
 };
 
+export function isMestradoCourse(cursoNome = '', meta = null) {
+  const norm = (val) =>
+    String(val || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim();
+
+  return Boolean(
+    norm(cursoNome).includes('mestrado') ||
+      norm(meta?.categoria).includes('mestrado') ||
+      norm(meta?.grau).includes('mestrado') ||
+      norm(meta?.nivel).includes('mestrado')
+  );
+}
+
+/**
+ * Garante globalmente que qualquer curso de Mestrado tenha exactamente 2 anos e 4 semestres:
+ * - 1.º Ano: 1.º Semestre e 2.º Semestre
+ * - 2.º Ano: 3.º Semestre e 4.º Semestre
+ * Módulos eventualmente associados aos antigos 3.º ou 4.º anos são preservados e
+ * reorganizados nos semestres 3 e 4 sem perda de informação.
+ */
+export function normalizeMestradoEstrutura(estrutura, cursoNome = '') {
+  if (!estrutura || !isMestradoCourse(cursoNome, estrutura)) {
+    return estrutura;
+  }
+
+  const rawAnos = Array.isArray(estrutura.anos) ? estrutura.anos : [];
+  const byAno = new Map();
+  rawAnos.forEach((a, idx) => {
+    const num = Number(a?.ano) || idx + 1;
+    byAno.set(num, a);
+  });
+
+  const getModulos = (anoObj, semIdx) => {
+    const sems = Array.isArray(anoObj?.semestres) ? anoObj.semestres : [];
+    const target = sems[semIdx];
+    return Array.isArray(target?.modulos) ? [...target.modulos] : [];
+  };
+
+  const dedupeModulos = (list) => {
+    const seen = new Set();
+    return list.filter((m, idx) => {
+      const key = String(m?.id || m?.codigo || m?.nome || idx).toLowerCase().trim();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  };
+
+  const ano1 = byAno.get(1);
+  const ano2 = byAno.get(2);
+  const ano3 = byAno.get(3);
+  const ano4 = byAno.get(4);
+
+  const extraSem3 = [...getModulos(ano3, 0), ...getModulos(ano3, 1)];
+  const extraSem4 = [...getModulos(ano4, 0), ...getModulos(ano4, 1)];
+
+  const extraFromBeyondYear4 = [];
+  rawAnos.forEach((a, idx) => {
+    const num = Number(a?.ano) || idx + 1;
+    if (num > 4 && Array.isArray(a?.semestres)) {
+      a.semestres.forEach((s) => {
+        if (Array.isArray(s?.modulos)) extraFromBeyondYear4.push(...s.modulos);
+      });
+    }
+  });
+
+  const normalizedAnos = [
+    {
+      ano: 1,
+      titulo: '1.º Ano',
+      semestres: [
+        {
+          semestre: 1,
+          titulo: '1.º Semestre',
+          modulos: dedupeModulos(getModulos(ano1, 0)),
+        },
+        {
+          semestre: 2,
+          titulo: '2.º Semestre',
+          modulos: dedupeModulos(getModulos(ano1, 1)),
+        },
+      ],
+    },
+    {
+      ano: 2,
+      titulo: '2.º Ano',
+      semestres: [
+        {
+          semestre: 3,
+          titulo: '3.º Semestre',
+          modulos: dedupeModulos([...getModulos(ano2, 0), ...extraSem3]),
+        },
+        {
+          semestre: 4,
+          titulo: '4.º Semestre',
+          modulos: dedupeModulos([...getModulos(ano2, 1), ...extraSem4, ...extraFromBeyondYear4]),
+        },
+      ],
+    },
+  ];
+
+  const currentNivel = String(estrutura.nivel || '');
+  const nivelNormalizado = currentNivel.toLowerCase().includes('mestrado') ? currentNivel : 'Mestrado';
+
+  return {
+    ...estrutura,
+    duracaoAnos: 2,
+    totalSemestres: 4,
+    nivel: nivelNormalizado,
+    grau: estrutura.grau || `Mestre em ${String(cursoNome).replace(/^mestrado\s+(em|de)\s+/i, '').trim() || cursoNome}`,
+    anos: normalizedAnos,
+  };
+}
+
 // Obter estrutura curricular de um curso específico com fallback dinâmico
-export function getEstruturaCurricular(cursoNome) {
+export function getEstruturaCurricular(cursoNome = '', meta = null) {
   if (CURRICULOS_POR_CURSO[cursoNome]) {
-    return CURRICULOS_POR_CURSO[cursoNome];
+    return normalizeMestradoEstrutura(CURRICULOS_POR_CURSO[cursoNome], cursoNome);
   }
 
   // Fallback estruturado inteligente para outros cursos
-  const isTecnico = cursoNome.toLowerCase().includes('técnico') || cursoNome.toLowerCase().includes('curta');
-  const duracaoAnos = isTecnico ? 3 : 4;
+  const isMestrado = isMestradoCourse(cursoNome, meta);
+  const isTecnico = !isMestrado && (String(cursoNome).toLowerCase().includes('técnico') || String(cursoNome).toLowerCase().includes('curta'));
+  const duracaoAnos = isMestrado ? 2 : isTecnico ? 3 : 4;
 
   const anos = [];
   for (let a = 1; a <= duracaoAnos; a++) {
+    const sem1Num = isMestrado ? (a - 1) * 2 + 1 : 1;
+    const sem2Num = isMestrado ? (a - 1) * 2 + 2 : 2;
     anos.push({
       ano: a,
       titulo: `${a}.º Ano`,
       semestres: [
         {
-          semestre: 1,
-          titulo: '1.º Semestre',
+          semestre: sem1Num,
+          titulo: `${sem1Num}.º Semestre`,
           modulos: [
-            { id: `mod-${a}-1-1`, nome: `Módulo Curricular I — ${a}.º Ano`, codigo: `DISC-${a}01`, docente: 'Corpo Docente Responsável', cargaHoraria: '64h', estado: 'Disponível' },
-            { id: `mod-${a}-1-2`, nome: `Módulo Curricular II — ${a}.º Ano`, codigo: `DISC-${a}02`, docente: 'Corpo Docente Responsável', cargaHoraria: '60h', estado: 'Disponível' },
-            { id: `mod-${a}-1-3`, nome: `Módulo Teórico-Prático III`, codigo: `DISC-${a}03`, docente: 'Corpo Docente Responsável', cargaHoraria: '50h', estado: 'Disponível' }
+            { id: `mod-${a}-${sem1Num}-1`, nome: `Módulo Curricular I — ${a}.º Ano (${sem1Num}.º Sem.)`, codigo: `DISC-${a}01`, docente: 'Corpo Docente Responsável', cargaHoraria: '64h', estado: 'Disponível' },
+            { id: `mod-${a}-${sem1Num}-2`, nome: `Módulo Curricular II — ${a}.º Ano (${sem1Num}.º Sem.)`, codigo: `DISC-${a}02`, docente: 'Corpo Docente Responsável', cargaHoraria: '60h', estado: 'Disponível' },
+            { id: `mod-${a}-${sem1Num}-3`, nome: `Módulo Teórico-Prático III`, codigo: `DISC-${a}03`, docente: 'Corpo Docente Responsável', cargaHoraria: '50h', estado: 'Disponível' }
           ]
         },
         {
-          semestre: 2,
-          titulo: '2.º Semestre',
+          semestre: sem2Num,
+          titulo: `${sem2Num}.º Semestre`,
           modulos: [
-            { id: `mod-${a}-2-1`, nome: `Módulo Curricular IV — ${a}.º Ano`, codigo: `DISC-${a}04`, docente: 'Corpo Docente Responsável', cargaHoraria: '64h', estado: 'Disponível' },
-            { id: `mod-${a}-2-2`, nome: `Módulo Curricular V — ${a}.º Ano`, codigo: `DISC-${a}05`, docente: 'Corpo Docente Responsável', cargaHoraria: '60h', estado: 'Disponível' },
-            { id: `mod-${a}-2-3`, nome: `Sessões Práticas & Laboratório Integrado`, codigo: `DISC-${a}06`, docente: 'Corpo Docente Responsável', cargaHoraria: '50h', estado: 'Disponível' }
+            { id: `mod-${a}-${sem2Num}-1`, nome: `Módulo Curricular IV — ${a}.º Ano (${sem2Num}.º Sem.)`, codigo: `DISC-${a}04`, docente: 'Corpo Docente Responsável', cargaHoraria: '64h', estado: 'Disponível' },
+            { id: `mod-${a}-${sem2Num}-2`, nome: `Módulo Curricular V — ${a}.º Ano (${sem2Num}.º Sem.)`, codigo: `DISC-${a}05`, docente: 'Corpo Docente Responsável', cargaHoraria: '60h', estado: 'Disponível' },
+            { id: `mod-${a}-${sem2Num}-3`, nome: isMestrado && a === 2 ? 'Seminário de Dissertação / TCC' : 'Sessões Práticas & Laboratório Integrado', codigo: `DISC-${a}06`, docente: 'Corpo Docente Responsável', cargaHoraria: '50h', estado: 'Disponível' }
           ]
         }
       ]
@@ -1122,7 +1300,8 @@ export function getEstruturaCurricular(cursoNome) {
 
   return {
     duracaoAnos,
-    nivel: isTecnico ? 'Técnico Médio' : 'Licenciatura',
+    totalSemestres: duracaoAnos * 2,
+    nivel: isMestrado ? 'Mestrado' : isTecnico ? 'Técnico Médio' : 'Licenciatura',
     grau: `Qualificação em ${cursoNome}`,
     cargaHorariaTotal: `${duracaoAnos * 600} Horas`,
     anos
@@ -1131,6 +1310,8 @@ export function getEstruturaCurricular(cursoNome) {
 
 export default {
   CURRICULOS_POR_CURSO,
+  isMestradoCourse,
+  normalizeMestradoEstrutura,
   getEstruturaCurricular,
   getInformacoesGeraisPadrao
 };

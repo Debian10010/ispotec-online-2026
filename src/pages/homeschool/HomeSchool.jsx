@@ -1718,6 +1718,7 @@ function TabMeuCurso({ user, isIfoptec }) {
             <div style={{ fontSize: '.88rem', color: 'rgba(255,255,255,.85)', display: 'flex', gap: '1.25rem', flexWrap: 'wrap' }}>
               <span>⏱️ {estrutura.cargaHorariaTotal || `${(estrutura.duracaoAnos || 3) * 600}h Total`}</span>
               <span>📅 {estrutura.duracaoAnos || 3} Anos Curriculares</span>
+              <span>🗓️ {estrutura.totalSemestres || anosDisponiveis.reduce((acc, a) => acc + (a.semestres?.length || 0), 0)} Semestres</span>
               <span>🏅 {estrutura.nivel || (CURSOS_TECNICOS_MEDIOS_IFOPTEC.includes(cursoSel) ? 'Técnico Médio' : 'Licenciatura')}</span>
               {isEstudante && <span style={{ background: 'rgba(16,185,129,.25)', borderRadius: '6px', padding: '.1rem .5rem', fontSize: '.78rem' }}>✓ O Seu Curso</span>}
             </div>
@@ -1770,7 +1771,7 @@ function TabMeuCurso({ user, isIfoptec }) {
           <div style={{ display: 'flex', gap: '.6rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
             {anosDisponiveis.map(a => (
               <button key={a.ano}
-                onClick={() => { setAnoSel(a.ano); setSemSel(1); setInfoTab(null); }}
+                onClick={() => { setAnoSel(a.ano); setSemSel(a.semestres?.[0]?.semestre ?? 1); setInfoTab(null); }}
                 style={{
                   padding: '.6rem 1.2rem', borderRadius: '8px', fontWeight: 700, fontSize: '.9rem', cursor: 'pointer', border: '2px solid',
                   borderColor: anoSel === a.ano ? '#4338ca' : '#e2e8f0',

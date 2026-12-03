@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useInstitution } from '../context/InstitutionContext';
 import { authService } from '../services/authService';
 import { ensinoService } from '../services/ensinoService';
-import { CURRICULOS_POR_CURSO, getInformacoesGeraisPadrao } from '../services/curriculoService';
+import { CURRICULOS_POR_CURSO, getInformacoesGeraisPadrao, isMestradoCourse, normalizeMestradoEstrutura } from '../services/curriculoService';
 import { CURSOS_EDITAL_ISPOTEC } from '../pages/ensino/Ensino';
 import { CURSOS_IFOPTEC, CURSOS_IFOPTEC_CATALOGO, homeSchoolService } from '../services/homeschoolService';
 import { OFERTA_FORMATIVA_ISPOTEC_2027 } from '../services/candidaturaService';
@@ -149,11 +149,17 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
 
   // Build organized curricular structure from real DB data first, then official curriculum
   const curriculumYears = useMemo(() => {
+    const applyMestradoNormalization = (anos) => {
+      if (!Array.isArray(anos) || anos.length === 0) return anos;
+      if (!isMestradoCourse(cursoInscrito, dbCourse || exactCurriculum)) return anos;
+      return normalizeMestradoEstrutura({ anos, categoria: dbCourse?.categoria, nivel: exactCurriculum?.nivel || dbCourse?.nivel }, cursoInscrito)?.anos || anos;
+    };
+
     if (Array.isArray(dbCourse?.anos) && dbCourse.anos.length > 0) {
-      return dbCourse.anos;
+      return applyMestradoNormalization(dbCourse.anos);
     }
     if (exactCurriculum?.anos?.length > 0) {
-      return exactCurriculum.anos;
+      return applyMestradoNormalization(exactCurriculum.anos);
     }
     if (dbUCs.length > 0) {
       const groupedBySemestre = dbUCs.reduce((acc, uc) => {
@@ -260,7 +266,10 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     return merged.length > 0 ? merged : fromMatriz;
   }, [cursoInscrito, editalCourse, ifoptecCourse, infoGerais]);
 
+  const isStudentMestrado = isMestradoCourse(cursoInscrito, dbCourse || exactCurriculum);
+
   const duracaoCurso =
+    (isStudentMestrado ? '2 anos (4 semestres)' : '') ||
     (dbCourse?.duracao_anos ? `${dbCourse.duracao_anos} anos` : '') ||
     editalCourse?.duracao ||
     ifoptecCourse?.duracao ||
@@ -268,11 +277,12 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     (exactCurriculum?.duracaoAnos ? `${exactCurriculum.duracaoAnos} anos` : '') ||
     'Não disponível';
 
-  const totalAnosAcademicos =
-    dbCourse?.duracao_anos ||
-    exactCurriculum?.duracaoAnos ||
-    parseLeadingNumber(editalCourse?.duracao || ifoptecCourse?.duracao || ofertaCourse?.duracao) ||
-    null;
+  const totalAnosAcademicos = isStudentMestrado
+    ? 2
+    : (dbCourse?.duracao_anos ||
+      exactCurriculum?.duracaoAnos ||
+      parseLeadingNumber(editalCourse?.duracao || ifoptecCourse?.duracao || ofertaCourse?.duracao) ||
+      null);
 
   const totalDisciplinasCurriculares = useMemo(() => {
     if (dbUCs.length > 0) return dbUCs.length;
