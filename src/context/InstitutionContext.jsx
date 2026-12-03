@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAuth } from './AuthContext';
+import { CURSOS_IFOPTEC } from '../services/homeschoolService';
 
 export const INSTITUTIONS_DATA = {
   ispotec: {
@@ -53,9 +55,42 @@ export const INSTITUTIONS_DATA = {
 
 const InstitutionContext = createContext(null);
 
+const IFOPTEC_COURSE_SET = new Set(CURSOS_IFOPTEC.map((c) => c.toLowerCase().trim()));
+
+function resolveUserInstitutionId(user) {
+  if (!user) return null;
+  const explicitId = String(user.instituicao_id || '').toLowerCase().trim();
+  const instName = String(user.instituicao_nome || '').toLowerCase();
+  const cursoPrincipal = String(user.curso || '').toLowerCase().trim();
+  const cursosAssoc = Array.isArray(user.cursos_associados)
+    ? user.cursos_associados.map((c) => String(c || '').toLowerCase().trim())
+    : [];
+  const nivel = String(user.nivel_academico || '').toLowerCase().trim();
+
+  if (
+    explicitId === 'ifoptec' ||
+    instName.includes('ifoptec') ||
+    IFOPTEC_COURSE_SET.has(cursoPrincipal) ||
+    cursosAssoc.some((c) => IFOPTEC_COURSE_SET.has(c)) ||
+    nivel === 'tecnico_medio' ||
+    nivel === 'curta_duracao'
+  ) {
+    return 'ifoptec';
+  }
+  return 'ispotec';
+}
+
 export function InstitutionProvider({ children }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user, isAuthenticated, isEstudante } = useAuth();
+
+  // Estudantes autenticados ficam exclusivamente vinculados à instituição da sua matrícula
+  const isLockedInstitution = Boolean(isAuthenticated && isEstudante);
+  const lockedInstitutionId = useMemo(
+    () => (isLockedInstitution ? resolveUserInstitutionId(user) : null),
+    [isLockedInstitution, user]
+  );
 
   // Detect institution from route or saved preference
   const isIfoptecRoute = location.pathname.startsWith('/ifoptec');
@@ -69,8 +104,30 @@ export function InstitutionProvider({ children }) {
     return 'ispotec';
   });
 
-  // Keep activeId synchronized if user navigates to /ifoptec or /
+  // Synchronize activeId when student institution is locked or route changes
   useEffect(() => {
+    if (isLockedInstitution && lockedInstitutionId) {
+      if (activeId !== lockedInstitutionId) {
+        setActiveId(lockedInstitutionId);
+      }
+      try {
+        localStorage.setItem('ispotec_active_institution', lockedInstitutionId);
+      } catch (_) {}
+
+      // Prevent locked students from crossing between /ifoptec/* and ISPOTEC-only entry routes
+      if (lockedInstitutionId === 'ispotec' && isIfoptecRoute) {
+        if (location.pathname.startsWith('/ifoptec/feed')) navigate('/dashboard/feed', { replace: true });
+        else if (location.pathname.startsWith('/ifoptec/chat-global')) navigate('/dashboard/chat-global', { replace: true });
+        else if (location.pathname.startsWith('/ifoptec/homeschool') || location.pathname.startsWith('/ifoptec/ava')) navigate('/homeschool', { replace: true });
+        else if (location.pathname.startsWith('/ifoptec/ensino')) navigate('/ensino', { replace: true });
+        else if (location.pathname.startsWith('/ifoptec/chatbot')) navigate('/chatbot', { replace: true });
+        else navigate('/dashboard', { replace: true });
+      } else if (lockedInstitutionId === 'ifoptec' && (location.pathname === '/' || location.pathname === '/dashboard')) {
+        navigate('/ifoptec/dashboard', { replace: true });
+      }
+      return;
+    }
+
     if (isIfoptecRoute && activeId !== 'ifoptec') {
       setActiveId('ifoptec');
       try {
@@ -79,9 +136,12 @@ export function InstitutionProvider({ children }) {
     } else if (location.pathname === '/' && activeId === 'ifoptec' && !localStorage.getItem('ispotec_active_institution')) {
       setActiveId('ispotec');
     }
-  }, [location.pathname, isIfoptecRoute]);
+  }, [location.pathname, isIfoptecRoute, isLockedInstitution, lockedInstitutionId, activeId, navigate]);
 
   const switchInstitution = (institutionId) => {
+    if (isLockedInstitution) {
+      return;
+    }
     const validId = INSTITUTIONS_DATA[institutionId] ? institutionId : 'ispotec';
     setActiveId(validId);
     try {
@@ -131,17 +191,26 @@ export function InstitutionProvider({ children }) {
     }
   };
 
+  const effectiveId = isLockedInstitution && lockedInstitutionId ? lockedInstitutionId : activeId;
+
   const institution = useMemo(() => {
-    return INSTITUTIONS_DATA[activeId] || INSTITUTIONS_DATA.ispotec;
-  }, [activeId]);
+    return INSTITUTIONS_DATA[effectiveId] || INSTITUTIONS_DATA.ispotec;
+  }, [effectiveId]);
+
+  const effectiveIsIfoptec = isLockedInstitution
+    ? effectiveId === 'ifoptec'
+    : (effectiveId === 'ifoptec' || isIfoptecRoute);
 
   const value = {
     institution,
-    activeId,
-    isIfoptec: activeId === 'ifoptec' || isIfoptecRoute,
-    isIspotec: activeId === 'ispotec' && !isIfoptecRoute,
+    activeId: effectiveId,
+    isIfoptec: effectiveIsIfoptec,
+    isIspotec: !effectiveIsIfoptec,
+    isLockedInstitution,
     switchInstitution,
-    availableInstitutions: Object.values(INSTITUTIONS_DATA)
+    availableInstitutions: isLockedInstitution
+      ? [INSTITUTIONS_DATA[effectiveId] || INSTITUTIONS_DATA.ispotec]
+      : Object.values(INSTITUTIONS_DATA)
   };
 
   return (

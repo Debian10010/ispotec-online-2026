@@ -5,8 +5,24 @@ import { authService } from '../services/authService';
 import { ensinoService } from '../services/ensinoService';
 import { CURRICULOS_POR_CURSO, getInformacoesGeraisPadrao } from '../services/curriculoService';
 import { CURSOS_EDITAL_ISPOTEC } from '../pages/ensino/Ensino';
-import { CURSOS_IFOPTEC_CATALOGO } from '../services/homeschoolService';
+import { CURSOS_IFOPTEC, CURSOS_IFOPTEC_CATALOGO, homeSchoolService } from '../services/homeschoolService';
 import { OFERTA_FORMATIVA_ISPOTEC_2027 } from '../services/candidaturaService';
+
+const PEDAGOGICAL_RESOURCE_TABS = [
+  { key: 'plano-analitico', label: 'Plano Analítico', icon: '📋' },
+  { key: 'manuais', label: 'Manual de Referência', icon: '📚' },
+  { key: 'guias-estudo', label: 'Guião de Estudo', icon: '📖' },
+  { key: 'matriz-sessoes', label: 'Matrizes de Sessões', icon: '📅' },
+  { key: 'matriz-praticas', label: 'Matrizes de Práticas', icon: '🧪' },
+];
+
+const EXAM_CATEGORIES = [
+  { key: 'competencias', label: 'Exames de Competências', icon: '🏅', bg: '#eff6ff', border: '#bfdbfe', color: '#1d4ed8' },
+  { key: 'normal', label: 'Exames Normais', icon: '📄', bg: '#fffbeb', border: '#fde68a', color: '#92400e' },
+  { key: 'recorrencia', label: 'Exames de Recorrência', icon: '🔄', bg: '#fff1f2', border: '#fecdd3', color: '#9f1239' },
+];
+
+const IFOPTEC_COURSE_SET = new Set(CURSOS_IFOPTEC.map((c) => c.toLowerCase().trim()));
 
 function normalizeCourseName(name = '') {
   return String(name)
@@ -53,10 +69,12 @@ function parseLeadingNumber(text = '') {
 }
 
 export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = false }) {
-  const { isIfoptec } = useInstitution();
+  const { isIfoptec, institution } = useInstitution();
   const [liveUser, setLiveUser] = useState(user);
   const [dbCourse, setDbCourse] = useState(null);
   const [dbUCs, setDbUCs] = useState([]);
+  const [allSalas, setAllSalas] = useState([]);
+  const [eventosDb, setEventosDb] = useState([]);
   const [loadingAcademic, setLoadingAcademic] = useState(true);
   const [selectedYearIdx, setSelectedYearIdx] = useState(0);
   const [showAllCompetencies, setShowAllCompetencies] = useState(false);
@@ -79,19 +97,18 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         }
 
         const effectiveCourse = current?.curso || current?.cursos_associados?.[0] || '';
-        if (effectiveCourse) {
-          const [cursosDb, ucsDb] = await Promise.all([
-            ensinoService.getCursos().catch(() => []),
-            ensinoService.getUnidadesCurriculares(effectiveCourse).catch(() => []),
-          ]);
-          if (!active) return;
+        const [cursosDb, ucsDb, salasData, eventosData] = await Promise.all([
+          effectiveCourse ? ensinoService.getCursos().catch(() => []) : Promise.resolve([]),
+          effectiveCourse ? ensinoService.getUnidadesCurriculares(effectiveCourse).catch(() => []) : Promise.resolve([]),
+          homeSchoolService.getSalas().catch(() => []),
+          ensinoService.getEventos().catch(() => []),
+        ]);
+        if (!active) return;
 
-          setDbCourse(findMatchingItem(cursosDb, effectiveCourse, 'titulo'));
-          setDbUCs(Array.isArray(ucsDb) ? ucsDb : []);
-        } else {
-          setDbCourse(null);
-          setDbUCs([]);
-        }
+        setDbCourse(effectiveCourse ? findMatchingItem(cursosDb, effectiveCourse, 'titulo') : null);
+        setDbUCs(Array.isArray(ucsDb) ? ucsDb : []);
+        setAllSalas(Array.isArray(salasData) ? salasData : []);
+        setEventosDb(Array.isArray(eventosData) ? eventosData : []);
       } catch {
         // Fallback silently to existing session data
       } finally {
@@ -273,6 +290,156 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
 
   const activeYearData = curriculumYears[selectedYearIdx] || curriculumYears[0] || null;
   const visibleCompetencies = showAllCompetencies ? competenciasLista : competenciasLista.slice(0, 4);
+
+  // Build deduplicated list of modules strictly where the student is genuinely enrolled
+  const enrolledModules = useMemo(() => {
+    const uid = String(student?.id || student?._id || '').trim();
+    const isSalaOfIfoptec = (s) => {
+      const inst = String(s?.instituicao_id || '').toLowerCase().trim();
+      const cursoLower = String(s?.curso || '').toLowerCase().trim();
+      if (inst === 'ifoptec') return true;
+      if (inst === 'ispotec') return false;
+      return IFOPTEC_COURSE_SET.has(cursoLower);
+    };
+
+    const salasScoped = (allSalas || []).filter((s) => {
+      const itemIfoptec = isSalaOfIfoptec(s);
+      return isIfoptec ? itemIfoptec : !itemIfoptec;
+    });
+
+    const findMatchingSala = (modName, modCode) => {
+      const normMod = normalizeCourseName(modName);
+      return (
+        salasScoped.find((s) => modCode && s.codigo && String(s.codigo).toLowerCase() === String(modCode).toLowerCase()) ||
+        salasScoped.find((s) => {
+          const sMod = normalizeCourseName(s.modulo || s.disciplina || s.nome || '');
+          return sMod && normMod && (sMod === normMod || sMod.includes(normMod) || normMod.includes(sMod));
+        }) ||
+        null
+      );
+    };
+
+    const byKey = new Map();
+
+    // 1) Groups from /api/groups/my
+    (myGroups || []).forEach((g) => {
+      const gIfoptec = isSalaOfIfoptec(g);
+      if (isIfoptec ? !gIfoptec && g.instituicao_id === 'ispotec' : gIfoptec) return;
+
+      const label = g.modulo || g.disciplina || g.nome || 'Módulo';
+      const normKey = normalizeCourseName(label) || String(g.id || g._id);
+      const matchedSala = findMatchingSala(label, g.codigo);
+
+      byKey.set(normKey, {
+        key: normKey,
+        groupId: g.id || g._id,
+        salaId: matchedSala ? (matchedSala.id || matchedSala._id) : null,
+        nome: g.modulo || g.disciplina || g.nome,
+        codigo: matchedSala?.codigo || g.codigo || '',
+        ano: matchedSala?.ano || student?.ano_curricular || '1º Ano',
+        semestre: matchedSala?.semestre || student?.semestre_curricular || '1º Semestre',
+        docente: matchedSala?.docente || g.docente || '',
+        estado: matchedSala?.estado || 'Inscrito',
+      });
+    });
+
+    // 2) HomeSchoolSalas where student's ID is explicitly enrolled in membros
+    if (uid) {
+      salasScoped.forEach((s) => {
+        const isMember = Array.isArray(s.membros) && s.membros.some((m) => String(m?.id || m?._id || m) === uid);
+        if (!isMember) return;
+        const label = s.modulo || s.disciplina || s.nome || 'Módulo';
+        const normKey = normalizeCourseName(label) || String(s.id || s._id);
+        const existing = byKey.get(normKey);
+        if (existing) {
+          existing.salaId = existing.salaId || s.id || s._id;
+          existing.codigo = existing.codigo || s.codigo || '';
+          existing.docente = existing.docente || s.docente || '';
+          existing.ano = existing.ano || s.ano || '';
+          existing.semestre = existing.semestre || s.semestre || '';
+        } else {
+          byKey.set(normKey, {
+            key: normKey,
+            groupId: null,
+            salaId: s.id || s._id,
+            nome: label,
+            codigo: s.codigo || '',
+            ano: s.ano || student?.ano_curricular || '2026',
+            semestre: s.semestre || student?.semestre_curricular || '1º Semestre',
+            docente: s.docente || '',
+            estado: s.estado || 'Ativo',
+          });
+        }
+      });
+    }
+
+    return Array.from(byKey.values());
+  }, [myGroups, allSalas, student?.id, student?._id, student?.ano_curricular, student?.semestre_curricular, isIfoptec]);
+
+  // Real events filtered to institution (no fake entries)
+  const studentEvents = useMemo(() => {
+    const fromApi = (eventosDb || []).filter((ev) => {
+      const evInst = String(ev?.instituicao_id || '').toLowerCase().trim();
+      if (!evInst) return !isIfoptec; // backend ensino events are ISPOTEC unless tagged
+      return isIfoptec ? evInst === 'ifoptec' : evInst === 'ispotec';
+    });
+
+    const fromSalas = [];
+    enrolledModules.forEach((mod) => {
+      if (!mod.salaId) return;
+      const content = homeSchoolService.getSalaConteudo(mod.salaId);
+      if (Array.isArray(content?.calendarioEventos)) {
+        content.calendarioEventos.forEach((ev, idx) => {
+          fromSalas.push({
+            id: ev.id || `${mod.salaId}-ev-${idx}`,
+            titulo: ev.titulo || ev.nome,
+            data: ev.data,
+            local: ev.local || ev.modalidade,
+            tipo: ev.tipo || 'Evento do Módulo',
+            modulo: mod.nome,
+            salaId: mod.salaId,
+          });
+        });
+      }
+    });
+
+    return [...fromSalas, ...fromApi];
+  }, [eventosDb, enrolledModules, isIfoptec]);
+
+  // Real scheduled exams strictly for student's enrolled modules, organized into 3 categories
+  const studentExamsByCategory = useMemo(() => {
+    const grouped = {
+      competencias: [],
+      normal: [],
+      recorrencia: [],
+    };
+
+    enrolledModules.forEach((mod) => {
+      if (!mod.salaId) return;
+      const content = homeSchoolService.getSalaConteudo(mod.salaId);
+      if (!Array.isArray(content?.exames)) return;
+
+      content.exames.forEach((ex, idx) => {
+        const rawCat = String(ex.categoria || ex.tipo || '').toLowerCase();
+        let catKey = 'normal';
+        if (rawCat.includes('compet')) catKey = 'competencias';
+        else if (rawCat.includes('recorr')) catKey = 'recorrencia';
+
+        grouped[catKey].push({
+          id: ex.id || `${mod.salaId}-ex-${idx}`,
+          modulo: ex.modulo || mod.nome,
+          salaId: mod.salaId,
+          data: ex.data || '',
+          hora: ex.hora || '',
+          local: ex.local || ex.modalidade || '',
+          epoca: ex.epoca || '',
+          estado: ex.estado || 'Agendado',
+        });
+      });
+    });
+
+    return grouped;
+  }, [enrolledModules]);
 
   return (
     <section className="student-menu-panel" aria-labelledby="student-menu-heading">
@@ -514,8 +681,96 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           border-bottom: none;
         }
 
+        .student-hierarchy-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 0.75rem;
+          background: linear-gradient(135deg, #0f294a 0%, #0055a4 100%);
+          color: #ffffff;
+          border-radius: 12px;
+          padding: 1rem 1.25rem;
+          margin-bottom: 1.5rem;
+        }
+
+        .student-jump-links {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.45rem;
+        }
+
+        .student-jump-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.3rem;
+          background: rgba(255, 255, 255, 0.14);
+          color: #ffffff;
+          border: 1px solid rgba(255, 255, 255, 0.22);
+          border-radius: 999px;
+          padding: 0.32rem 0.75rem;
+          font-size: 0.76rem;
+          font-weight: 600;
+          text-decoration: none;
+          transition: background 0.15s ease;
+        }
+
+        .student-jump-pill:hover {
+          background: rgba(255, 255, 255, 0.25);
+        }
+
+        .student-section-block {
+          margin-top: 2rem;
+          padding-top: 1.5rem;
+          border-top: 1px solid var(--isp-slate-200);
+          scroll-margin-top: 84px;
+        }
+
+        .student-modules-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+          gap: 1.15rem;
+        }
+
+        .student-module-card {
+          background: #f8fafc;
+          border: 1px solid #e2e8f0;
+          border-radius: 12px;
+          padding: 1.15rem 1.2rem;
+          display: flex;
+          flex-direction: column;
+          gap: 0.8rem;
+        }
+
+        .student-resource-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 0.32rem;
+          padding: 0.38rem 0.68rem;
+          border-radius: 7px;
+          font-size: 0.76rem;
+          font-weight: 600;
+          color: #0055a4;
+          background: #eff6ff;
+          border: 1px solid #bfdbfe;
+          text-decoration: none;
+          transition: all 0.15s ease;
+        }
+
+        .student-resource-btn:hover {
+          background: #dbeafe;
+          border-color: #93c5fd;
+        }
+
+        .student-exam-grid {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 1rem;
+        }
+
         @media (max-width: 960px) {
-          .student-menu-grid {
+          .student-menu-grid,
+          .student-exam-grid {
             grid-template-columns: 1fr;
           }
         }
@@ -533,9 +788,27 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         }
       `}</style>
 
-      <div className="student-menu-header">
+      {/* Hierarquia Principal: ESTUDANTE → RECURSOS PEDAGÓGICOS */}
+      <div className="student-hierarchy-bar">
         <div>
-          <span className="student-menu-kicker">🎓 Área Académica Pessoal</span>
+          <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#93c5fd' }}>
+            ESTUDANTE · {institution.shortName}
+          </div>
+          <div style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.1rem' }}>
+            📚 Recursos Pedagógicos
+          </div>
+        </div>
+        <nav className="student-jump-links" aria-label="Secções de Recursos Pedagógicos">
+          <a href="#menu-estudante" className="student-jump-pill">🎓 Menu do Estudante</a>
+          <a href="#meus-modulos" className="student-jump-pill">📚 Os Meus Módulos</a>
+          <a href="#calendario-eventos" className="student-jump-pill">📆 Calendário de Eventos</a>
+          <a href="#calendario-exames" className="student-jump-pill">📝 Calendário de Exames</a>
+        </nav>
+      </div>
+
+      <div id="menu-estudante" className="student-menu-header" style={{ scrollMarginTop: '84px' }}>
+        <div>
+          <span className="student-menu-kicker">🎓 Recursos Pedagógicos · 1. Menu do Estudante</span>
           <h2 id="student-menu-heading" className="student-menu-title">
             Menu do Estudante
           </h2>
@@ -567,11 +840,9 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         <div className="student-card">
           <div className="student-card-head">
             <h3 className="student-card-title">🪪 Identificação Académica</h3>
-            {student?.instituicao_nome && (
-              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0055a4', background: '#dbeafe', padding: '2px 8px', borderRadius: '999px' }}>
-                {student.instituicao_nome}
-              </span>
-            )}
+            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#0055a4', background: '#dbeafe', padding: '2px 8px', borderRadius: '999px' }}>
+              {student?.instituicao_nome || institution.name}
+            </span>
           </div>
 
           <div className="student-info-list">
@@ -590,6 +861,21 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             </div>
 
             <div className="student-info-item">
+              <div className="student-info-label">Instituição</div>
+              <div className="student-info-value">{student?.instituicao_nome || institution.name}</div>
+            </div>
+
+            <div className="student-info-item">
+              <div className="student-info-label">Ano Académico Actual</div>
+              <div className="student-info-value">{student?.ano_curricular || 'Não definido'}</div>
+            </div>
+
+            <div className="student-info-item">
+              <div className="student-info-label">Semestre Actual</div>
+              <div className="student-info-value">{student?.semestre_curricular || 'Não definido'}</div>
+            </div>
+
+            <div className="student-info-item full">
               <div className="student-info-label">Ano de Ingresso</div>
               <div className="student-info-value">{anoIngresso}</div>
             </div>
@@ -860,6 +1146,258 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
               )}
             </>
           )}
+        </div>
+      </div>
+
+      {/* 2. OS MEUS MÓDULOS (Exclusivamente módulos inscritos do estudante) */}
+      <div id="meus-modulos" className="student-section-block">
+        <div className="student-menu-header" style={{ marginBottom: '1rem' }}>
+          <div>
+            <span className="student-menu-kicker">📚 Recursos Pedagógicos · 2. Módulos Curriculares</span>
+            <h3 className="student-menu-title" style={{ fontSize: '1.15rem' }}>
+              Os Meus Módulos
+            </h3>
+            <p className="student-menu-subtitle">
+              Acesso directo aos módulos em que está inscrito e aos respectivos recursos pedagógicos integrados no AVA.
+            </p>
+          </div>
+          <Link
+            to="/dashboard/my-groups"
+            className="btn btn-secondary btn-sm"
+            style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem' }}
+          >
+            Gerir Disciplinas →
+          </Link>
+        </div>
+
+        {loadingGroups || loadingAcademic ? (
+          <div style={{ fontSize: '0.88rem', color: '#64748b', padding: '1rem 0' }}>
+            A carregar os seus módulos inscritos...
+          </div>
+        ) : enrolledModules.length === 0 ? (
+          <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.35rem', color: '#64748b', fontSize: '0.88rem' }}>
+            Não foram encontrados módulos inscritos.
+          </div>
+        ) : (
+          <div className="student-modules-grid">
+            {enrolledModules.map((mod) => (
+              <div key={mod.key} className="student-module-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                  <div>
+                    <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 700, color: '#0f172a' }}>
+                      📘 {mod.nome}
+                    </h4>
+                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '0.2rem' }}>
+                      {mod.codigo ? `Código: ${mod.codigo} · ` : ''}
+                      {mod.ano || '—'} · {mod.semestre || '—'}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#065f46', background: '#d1fae5', padding: '2px 8px', borderRadius: '999px', whiteSpace: 'nowrap' }}>
+                    {mod.estado}
+                  </span>
+                </div>
+
+                {mod.docente && (
+                  <div style={{ fontSize: '0.8rem', color: '#334155' }}>
+                    <strong>Docente responsável:</strong> {mod.docente}
+                  </div>
+                )}
+
+                <div>
+                  <div className="student-info-label" style={{ marginBottom: '0.4rem' }}>
+                    Recursos Pedagógicos do Módulo
+                  </div>
+                  {mod.salaId ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                      {PEDAGOGICAL_RESOURCE_TABS.map((resTab) => (
+                        <Link
+                          key={resTab.key}
+                          to={`/homeschool/sala/${mod.salaId}?tab=${resTab.key}`}
+                          className="student-resource-btn"
+                        >
+                          <span>{resTab.icon}</span>
+                          <span>{resTab.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: '0.8rem', color: '#64748b', background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.6rem 0.75rem' }}>
+                      Não existem recursos pedagógicos disponíveis para este módulo.
+                    </div>
+                  )}
+                </div>
+
+                {mod.groupId && (
+                  <div style={{ paddingTop: '0.35rem', borderTop: '1px solid #e2e8f0', display: 'flex', justifyContent: 'flex-end' }}>
+                    <Link
+                      to={`/dashboard/group-view?id=${mod.groupId}`}
+                      style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}
+                    >
+                      Aceder à Sala de Discussão →
+                    </Link>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 3. CALENDÁRIO DE EVENTOS */}
+      <div id="calendario-eventos" className="student-section-block">
+        <div className="student-menu-header" style={{ marginBottom: '1rem' }}>
+          <div>
+            <span className="student-menu-kicker">📆 Recursos Pedagógicos · 3. Calendário de Eventos</span>
+            <h3 className="student-menu-title" style={{ fontSize: '1.15rem' }}>
+              Calendário de Eventos
+            </h3>
+            <p className="student-menu-subtitle">
+              Eventos académicos, seminários e agendas dos seus módulos inscritos.
+            </p>
+          </div>
+          {!isIfoptec && (
+            <Link
+              to="/calendario-academico"
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: '0.8rem', padding: '0.4rem 0.85rem' }}
+            >
+              Ver Calendário Académico Completo →
+            </Link>
+          )}
+        </div>
+
+        {enrolledModules.some((m) => m.salaId) && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', marginBottom: '0.9rem' }}>
+            {enrolledModules
+              .filter((m) => m.salaId)
+              .map((mod) => (
+                <Link
+                  key={`ev-link-${mod.key}`}
+                  to={`/homeschool/sala/${mod.salaId}?tab=calendario-eventos`}
+                  className="student-resource-btn"
+                >
+                  <span>📆</span>
+                  <span>Eventos — {mod.nome}</span>
+                </Link>
+              ))}
+          </div>
+        )}
+
+        {studentEvents.length === 0 ? (
+          <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.2rem', color: '#64748b', fontSize: '0.86rem' }}>
+            Ainda não existem eventos específicos agendados para os seus módulos.
+          </div>
+        ) : (
+          <div className="student-modules-grid">
+            {studentEvents.slice(0, 6).map((ev, idx) => (
+              <div key={ev.id || ev._id || idx} className="student-module-card" style={{ gap: '0.4rem' }}>
+                <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#0055a4' }}>
+                  📆 {ev.data || (ev.dia && ev.mes ? `${ev.dia} ${ev.mes}` : 'Data a confirmar')} {ev.tipo ? `· ${ev.tipo}` : ''}
+                </div>
+                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>
+                  {ev.titulo}
+                </div>
+                {(ev.modulo || ev.local) && (
+                  <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                    {ev.modulo ? `${ev.modulo} · ` : ''}{ev.local || ''}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 4. CALENDÁRIO DE EXAMES */}
+      <div id="calendario-exames" className="student-section-block">
+        <div className="student-menu-header" style={{ marginBottom: '1rem' }}>
+          <div>
+            <span className="student-menu-kicker">📝 Recursos Pedagógicos · 4. Avaliações &amp; Exames</span>
+            <h3 className="student-menu-title" style={{ fontSize: '1.15rem' }}>
+              Calendário de Exames
+            </h3>
+            <p className="student-menu-subtitle">
+              Exames de Competências, Exames Normais e Exames de Recorrência exclusivos dos módulos em que está inscrito.
+            </p>
+          </div>
+          {enrolledModules.some((m) => m.salaId) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+              {enrolledModules
+                .filter((m) => m.salaId)
+                .slice(0, 3)
+                .map((mod) => (
+                  <Link
+                    key={`ex-link-${mod.key}`}
+                    to={`/homeschool/sala/${mod.salaId}?tab=exames`}
+                    className="student-resource-btn"
+                  >
+                    <span>📄</span>
+                    <span>Exames: {mod.nome}</span>
+                  </Link>
+                ))}
+            </div>
+          )}
+        </div>
+
+        <div className="student-exam-grid">
+          {EXAM_CATEGORIES.map((cat) => {
+            const list = studentExamsByCategory[cat.key] || [];
+            return (
+              <div
+                key={cat.key}
+                style={{
+                  background: cat.bg,
+                  border: `1px solid ${cat.border}`,
+                  borderRadius: '12px',
+                  padding: '1.1rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.65rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem' }}>
+                  <h4 style={{ margin: 0, fontSize: '0.94rem', fontWeight: 700, color: cat.color }}>
+                    {cat.icon} {cat.label}
+                  </h4>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, background: cat.border, color: cat.color, padding: '2px 7px', borderRadius: '999px' }}>
+                    {list.length}
+                  </span>
+                </div>
+
+                {list.length === 0 ? (
+                  <div style={{ fontSize: '0.82rem', color: '#475569', background: 'rgba(255,255,255,0.75)', borderRadius: '8px', padding: '0.75rem' }}>
+                    Ainda não existem exames agendados.
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {list.map((ex) => (
+                      <Link
+                        key={ex.id}
+                        to={`/homeschool/sala/${ex.salaId}?tab=exames`}
+                        style={{
+                          textDecoration: 'none',
+                          background: '#ffffff',
+                          border: `1px solid ${cat.border}`,
+                          borderRadius: '8px',
+                          padding: '0.65rem 0.75rem',
+                          color: '#0f172a',
+                          fontSize: '0.8rem',
+                        }}
+                      >
+                        <div style={{ fontWeight: 700, marginBottom: '0.15rem' }}>{ex.modulo}</div>
+                        <div style={{ color: '#475569' }}>
+                          {ex.data || 'Data a confirmar'} {ex.hora ? `· ${ex.hora}` : ''}
+                        </div>
+                        <div style={{ color: '#64748b', fontSize: '0.74rem', marginTop: '0.15rem' }}>
+                          {ex.local || 'Modalidade a definir'} {ex.epoca ? `· ${ex.epoca}` : ''} · {ex.estado}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </section>

@@ -10,8 +10,8 @@ export default function Sidebar({
   onCloseMobile,
   onOpenContacts
 }) {
-  const { user, isAuthenticated, isAdmin, logout } = useAuth();
-  const { institution, isIfoptec, isIspotec, switchInstitution } = useInstitution();
+  const { user, isAuthenticated, isAdmin, isEstudante, logout } = useAuth();
+  const { institution, isIfoptec, isIspotec, isLockedInstitution, switchInstitution } = useInstitution();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -79,50 +79,69 @@ export default function Sidebar({
           gap: '0.35rem'
         }}>
           <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Instituição Activa
+            {isLockedInstitution ? 'Instituição Associada' : 'Instituição Activa'}
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
-            <button
-              type="button"
-              onClick={() => { switchInstitution('ispotec'); handleNavClick(); }}
+          {isLockedInstitution ? (
+            <div
               style={{
-                border: 'none',
                 borderRadius: '6px',
-                padding: '0.35rem 0.4rem',
-                fontSize: '0.72rem',
+                padding: '0.4rem 0.5rem',
+                fontSize: '0.74rem',
                 fontWeight: 700,
-                cursor: 'pointer',
-                background: isIspotec ? '#0055a4' : '#f1f5f9',
-                color: isIspotec ? '#fff' : '#475569',
+                background: isIfoptec ? '#02529c' : '#0055a4',
+                color: '#fff',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.25rem'
+                gap: '0.3rem'
               }}
             >
-              🏛️ ISPOTEC
-            </button>
-            <button
-              type="button"
-              onClick={() => { switchInstitution('ifoptec'); handleNavClick(); }}
-              style={{
-                border: 'none',
-                borderRadius: '6px',
-                padding: '0.35rem 0.4rem',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                background: isIfoptec ? '#02529c' : '#f1f5f9',
-                color: isIfoptec ? '#fff' : '#475569',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '0.25rem'
-              }}
-            >
-              🏥 IFOPTEC
-            </button>
-          </div>
+              {isIfoptec ? '🏥 IFOPTEC' : '🏛️ ISPOTEC'}
+            </div>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem' }}>
+              <button
+                type="button"
+                onClick={() => { switchInstitution('ispotec'); handleNavClick(); }}
+                style={{
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '0.35rem 0.4rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: isIspotec ? '#0055a4' : '#f1f5f9',
+                  color: isIspotec ? '#fff' : '#475569',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.25rem'
+                }}
+              >
+                🏛️ ISPOTEC
+              </button>
+              <button
+                type="button"
+                onClick={() => { switchInstitution('ifoptec'); handleNavClick(); }}
+                style={{
+                  border: 'none',
+                  borderRadius: '6px',
+                  padding: '0.35rem 0.4rem',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  background: isIfoptec ? '#02529c' : '#f1f5f9',
+                  color: isIfoptec ? '#fff' : '#475569',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.25rem'
+                }}
+              >
+                🏥 IFOPTEC
+              </button>
+            </div>
+          )}
         </div>
       )}
 
@@ -214,6 +233,65 @@ export default function Sidebar({
             </>
           )}
         </div>
+
+        {/* ================= ESTUDANTE → RECURSOS PEDAGÓGICOS ================= */}
+        {isAuthenticated && isEstudante && (
+          <div className="sidebar-section">
+            <div className="sidebar-section-title">Estudante</div>
+            {!isCollapsed && (
+              <div style={{
+                padding: '0.15rem 1rem 0.35rem',
+                fontSize: '0.67rem',
+                fontWeight: 700,
+                color: '#94a3b8',
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em'
+              }}>
+                Recursos Pedagógicos
+              </div>
+            )}
+
+            <Link
+              to={`${isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}#menu-estudante`}
+              className={`sidebar-nav-item ${location.hash === '#menu-estudante' ? 'active' : ''}`}
+              onClick={handleNavClick}
+              data-tooltip="Menu do Estudante"
+            >
+              <span className="sidebar-item-icon">🎓</span>
+              <span className="sidebar-item-label">Menu do Estudante</span>
+            </Link>
+
+            <Link
+              to={`${isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}#meus-modulos`}
+              className={`sidebar-nav-item ${location.hash === '#meus-modulos' ? 'active' : ''}`}
+              onClick={handleNavClick}
+              data-tooltip="Os Meus Módulos"
+            >
+              <span className="sidebar-item-icon">📚</span>
+              <span className="sidebar-item-label">Os Meus Módulos</span>
+            </Link>
+
+            <Link
+              to={`${isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}#calendario-eventos`}
+              className={`sidebar-nav-item ${location.hash === '#calendario-eventos' ? 'active' : ''}`}
+              onClick={handleNavClick}
+              data-tooltip="Calendário de Eventos"
+            >
+              <span className="sidebar-item-icon">📆</span>
+              <span className="sidebar-item-label">Calendário de Eventos</span>
+            </Link>
+
+            <Link
+              to={`${isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}#calendario-exames`}
+              className={`sidebar-nav-item ${location.hash === '#calendario-exames' ? 'active' : ''}`}
+              onClick={handleNavClick}
+              data-tooltip="Calendário de Exames"
+            >
+              <span className="sidebar-item-icon">📝</span>
+              <span className="sidebar-item-label">Calendário de Exames</span>
+            </Link>
+          </div>
+        )}
 
         {/* ================= ACADEMIC ================= */}
         <div className="sidebar-section">

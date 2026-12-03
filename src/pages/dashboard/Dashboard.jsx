@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useInstitution } from '../../context/InstitutionContext';
 import { userService } from '../../services/userService';
@@ -61,6 +61,18 @@ export default function Dashboard() {
 
     loadDashboardData();
   }, [isAdmin]);
+
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.replace('#', '');
+    const timer = setTimeout(() => {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [location.hash, loading]);
 
   const roleType = user?.tipo || 'estudante';
   const roleLabel = roleType.charAt(0).toUpperCase() + roleType.slice(1);

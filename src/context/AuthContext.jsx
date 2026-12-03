@@ -14,6 +14,12 @@ export function AuthProvider({ children }) {
     const current = authService.getCurrentUser();
     setUser(current);
     setLoading(false);
+
+    if (current && authService.isAuthenticated()) {
+      authService.getMe().then((fresh) => {
+        if (fresh) setUser(fresh);
+      }).catch(() => {});
+    }
   }, []);
 
   const logout = useCallback(() => {

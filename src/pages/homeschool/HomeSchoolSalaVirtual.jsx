@@ -510,6 +510,7 @@ export default function HomeSchoolSalaVirtual() {
   const { groupId } = useParams();
   const [searchParams] = useSearchParams();
   const queryId = searchParams.get('id');
+  const queryTab = searchParams.get('tab');
   const actualId = groupId || queryId;
   const navigate = useNavigate();
   const { user, isAdmin: isAuthAdmin } = useAuth();
@@ -521,7 +522,13 @@ export default function HomeSchoolSalaVirtual() {
 
   const [sala, setSala] = useState(null);
   const [conteudo, setConteudo] = useState(null);
-  const [activeTab, setActiveTab] = useState('visao-geral');
+  const [activeTab, setActiveTab] = useState(() => queryTab || 'visao-geral');
+
+  useEffect(() => {
+    if (queryTab) {
+      setActiveTab(queryTab);
+    }
+  }, [queryTab]);
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState({ msg: '', tipo: '' });
 
@@ -2346,26 +2353,38 @@ export default function HomeSchoolSalaVirtual() {
             {activeTab === 'exames' && (
               <div>
                 <div className="content-header-bar">
-                  <h2 className="content-header-title"><span>📄</span> Exames (Normal e Recorrência)</h2>
+                  <h2 className="content-header-title"><span>📄</span> Calendário de Exames</h2>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
                   {[
-                    { tipo: 'Exame Normal', icon: '📄', bg: '#fffbeb', borda: '#fde68a', cor: '#92400e', desc: 'O exame normal realiza-se no final do semestre, após a conclusão das avaliações contínuas. A pauta de admissão ao exame será publicada pelo Secretariado Académico.' },
-                    { tipo: 'Exame de Recorrência', icon: '🔄', bg: '#fff1f2', borda: '#fecdd3', cor: '#9f1239', desc: 'O exame de recorrência destina-se a estudantes que não obtiveram aprovação no exame normal. Data e condições de acesso são definidas pelos serviços académicos.' },
-                  ].map((ex, i) => (
-                    <div key={i} style={{ background: ex.bg, border: `1px solid ${ex.borda}`, borderRadius: '12px', padding: '1.5rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem' }}>
-                        <h4 style={{ margin: 0, color: ex.cor, fontWeight: 700, fontSize: '1.05rem' }}>{ex.icon} {ex.tipo}</h4>
-                        <span style={{ background: ex.borda, color: ex.cor, fontSize: '.72rem', fontWeight: 700, padding: '.18rem .55rem', borderRadius: '5px' }}>Data a confirmar</span>
-                      </div>
-                      <p style={{ margin: 0, fontSize: '.9rem', color: '#475569', lineHeight: 1.6 }}>{ex.desc}</p>
-                      {canManage && (
-                        <div style={{ marginTop: '1rem' }}>
-                          <button className="btn-action-add" style={{ fontSize: '.82rem', padding: '.4rem .85rem' }}>📤 Publicar Enunciado</button>
+                    { key: 'competencias', tipo: 'Exames de Competências', icon: '🏅', bg: '#eff6ff', borda: '#bfdbfe', cor: '#1d4ed8', desc: 'Prova prática e teórico-integradora de validação de competências curriculares do módulo.' },
+                    { key: 'normal', tipo: 'Exames Normais', icon: '📄', bg: '#fffbeb', borda: '#fde68a', cor: '#92400e', desc: 'O exame normal realiza-se no final do semestre, após a conclusão das avaliações contínuas. A pauta de admissão ao exame será publicada pelo Secretariado Académico.' },
+                    { key: 'recorrencia', tipo: 'Exames de Recorrência', icon: '🔄', bg: '#fff1f2', borda: '#fecdd3', cor: '#9f1239', desc: 'O exame de recorrência destina-se a estudantes que não obtiveram aprovação no exame normal. Data e condições de acesso são definidas pelos serviços académicos.' },
+                  ].map((cat) => {
+                    const scheduled = Array.isArray(conteudo?.exames)
+                      ? conteudo.exames.filter((e) => (e.categoria || '').toLowerCase() === cat.key)
+                      : [];
+                    return (
+                      <div key={cat.key} style={{ background: cat.bg, border: `1px solid ${cat.borda}`, borderRadius: '12px', padding: '1.5rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+                          <h4 style={{ margin: 0, color: cat.cor, fontWeight: 700, fontSize: '1.05rem' }}>{cat.icon} {cat.tipo}</h4>
+                          <span style={{ background: cat.borda, color: cat.cor, fontSize: '.72rem', fontWeight: 700, padding: '.18rem .55rem', borderRadius: '5px' }}>
+                            {scheduled.length > 0 ? `${scheduled.length} agendado(s)` : 'Ainda não existem exames agendados'}
+                          </span>
                         </div>
-                      )}
-                    </div>
-                  ))}
+                        <p style={{ margin: 0, fontSize: '.9rem', color: '#475569', lineHeight: 1.6 }}>{cat.desc}</p>
+                        {scheduled.length > 0 && (
+                          <div style={{ marginTop: '.85rem', display: 'grid', gap: '.55rem' }}>
+                            {scheduled.map((exItem, idx) => (
+                              <div key={exItem.id || idx} style={{ background: '#fff', border: `1px solid ${cat.borda}`, borderRadius: '8px', padding: '.75rem .9rem', fontSize: '.85rem', color: '#1e293b' }}>
+                                <strong>{exItem.modulo || sala.modulo || sala.nome}</strong> — {exItem.data || 'Data a confirmar'} {exItem.hora ? `às ${exItem.hora}` : ''} · {exItem.local || exItem.modalidade || 'Local a definir'} ({exItem.estado || 'Agendado'})
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}

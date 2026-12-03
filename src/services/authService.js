@@ -41,6 +41,8 @@ export const authService = {
         tipo: data.tipo || 'estudante',
         curso: data.curso ? data.curso.trim() : '',
         nivel_academico: data.nivel_academico || '',
+        instituicao_id: data.instituicao_id || undefined,
+        instituicao_nome: data.instituicao_nome || undefined,
       });
 
       return {
