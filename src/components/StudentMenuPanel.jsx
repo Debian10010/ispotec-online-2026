@@ -798,11 +798,11 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         }
       `}</style>
 
-      {/* Hierarquia Principal: ESTUDANTE → RECURSOS PEDAGÓGICOS */}
+      {/* Hierarquia Principal: RECURSOS PEDAGÓGICOS */}
       <div className="student-hierarchy-bar">
         <div>
           <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#93c5fd' }}>
-            ESTUDANTE · {institution.shortName}
+            {institution.shortName}
           </div>
           <div style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.1rem' }}>
             📚 Recursos Pedagógicos
@@ -834,13 +834,6 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem' }}
           >
             📚 Minhas Disciplinas
-          </Link>
-          <Link
-            to="/profile"
-            className="btn btn-secondary btn-sm"
-            style={{ fontSize: '0.82rem', padding: '0.45rem 0.9rem' }}
-          >
-            👤 O Meu Perfil
           </Link>
         </div>
       </div>

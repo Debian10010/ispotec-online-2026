@@ -315,14 +315,6 @@ export default function Dashboard() {
                 <div className="kpi-label">Publicações na Comunidade</div>
               </div>
             </div>
-
-            <div className="kpi-card kpi-card-orange">
-              <div className="kpi-icon-box">🤖</div>
-              <div className="kpi-data">
-                <div className="kpi-value">IA</div>
-                <div className="kpi-label">Assistente Académico 24/7</div>
-              </div>
-            </div>
           </>
         )}
       </div>
