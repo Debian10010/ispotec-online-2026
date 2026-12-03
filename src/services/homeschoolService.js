@@ -1117,7 +1117,11 @@ export const homeSchoolService = {
     return true;
   },
 
-  // Conteúdo completo da Sala Virtual
+  // Conteúdo completo da Sala Virtual (cache local + hidratação inicial)
+  getDefaultSalaConteudo() {
+    return JSON.parse(JSON.stringify(defaultSalaConteudo));
+  },
+
   getSalaConteudo(salaId) {
     try {
       const raw = localStorage.getItem(`${STORAGE_KEY_PREFIX}${salaId}`);
@@ -1131,13 +1135,78 @@ export const homeSchoolService = {
   saveSalaConteudo(salaId, conteudo) {
     try {
       localStorage.setItem(`${STORAGE_KEY_PREFIX}${salaId}`, JSON.stringify(conteudo));
-      // Try async background update to backend
-      api.put(`/homeschool/salas/${salaId}`, conteudo).catch(() => {});
       return true;
     } catch (e) {
       console.error('Erro ao guardar conteúdo da sala:', e);
       return false;
     }
+  },
+
+  // Carrega conteúdos reais persistidos no MongoDB + permissões RBAC do utilizador
+  async getSalaConteudos(salaId) {
+    const baseLocal = this.getSalaConteudo(salaId);
+    try {
+      const res = await api.get(`/homeschool/salas/${encodeURIComponent(salaId)}/conteudos`);
+      if (res?.sucesso) {
+        const dbDados = res.dados;
+        const merged = dbDados
+          ? {
+              ...baseLocal,
+              ...dbDados,
+              planoAnalitico: dbDados.planoAnalitico || baseLocal.planoAnalitico,
+              planoCurricular: dbDados.planoCurricular || baseLocal.planoCurricular,
+              planoSocial: dbDados.planoSocial || baseLocal.planoSocial,
+              laboratorioDigital: dbDados.laboratorioDigital || baseLocal.laboratorioDigital,
+            }
+          : baseLocal;
+        try {
+          localStorage.setItem(`${STORAGE_KEY_PREFIX}${salaId}`, JSON.stringify(merged));
+        } catch (_) {}
+        return { conteudo: merged, permissoes: res.permissoes || null, fromDb: !!dbDados };
+      }
+    } catch (err) {
+      console.warn('[homeSchoolService.getSalaConteudos fallback]', err?.message);
+    }
+    return { conteudo: baseLocal, permissoes: null, fromDb: false };
+  },
+
+  async createSalaConteudoItem(salaId, section, item, seedDefaults = null) {
+    const res = await api.post(`/homeschool/salas/${encodeURIComponent(salaId)}/conteudos/${encodeURIComponent(section)}`, {
+      ...item,
+      seedDefaults,
+    });
+    return res;
+  },
+
+  async updateSalaConteudoItem(salaId, section, itemId, item, seedDefaults = null) {
+    const res = await api.put(
+      `/homeschool/salas/${encodeURIComponent(salaId)}/conteudos/${encodeURIComponent(section)}/${encodeURIComponent(itemId)}`,
+      { ...item, seedDefaults }
+    );
+    return res;
+  },
+
+  async updateSalaSingletonSection(salaId, section, payload, seedDefaults = null) {
+    const res = await api.put(
+      `/homeschool/salas/${encodeURIComponent(salaId)}/conteudos/${encodeURIComponent(section)}`,
+      { ...payload, seedDefaults }
+    );
+    return res;
+  },
+
+  async deleteSalaConteudoItem(salaId, section, itemId, seedDefaults = null) {
+    const res = await api.delete(
+      `/homeschool/salas/${encodeURIComponent(salaId)}/conteudos/${encodeURIComponent(section)}/${encodeURIComponent(itemId)}`,
+      seedDefaults ? { body: { seedDefaults } } : {}
+    );
+    return res;
+  },
+
+  async uploadSalaAnexo(file) {
+    const formData = new FormData();
+    formData.append('ficheiro', file);
+    const res = await api.upload('/upload', formData);
+    return res?.dados;
   },
 
   async getLabVirtualUrl(salaId) {

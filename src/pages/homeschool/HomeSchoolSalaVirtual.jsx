@@ -12,6 +12,51 @@ import { getFileUrl as resolveFileUrl } from '../../services/api';
 import { isImageUrl, getCleanFileName } from '../../components/AttachmentDisplay';
 import { io } from 'socket.io-client';
 import ChatGlobal from '../dashboard/ChatGlobal';
+import {
+  getFrontendClassroomPermissions,
+  ClassroomRecordsSection,
+  ClassroomRecordDetailModal,
+  ClassroomRecordFormModal,
+  ClassroomConfirmDeleteModal,
+} from '../../components/ClassroomRbacComponents';
+
+const CLASSROOM_SECTION_CONFIG = {
+  horarios: { key: 'horarios', label: 'Horário do Módulo', icon: '🕐', showScheduleFields: true },
+  planosAnaliticosItens: { key: 'planosAnaliticosItens', label: 'Plano Analítico (Documentos)', icon: '📋' },
+  planosCurricularesItens: { key: 'planosCurricularesItens', label: 'Plano Curricular (Documentos)', icon: '📜' },
+  matrizPraticas: { key: 'matrizPraticas', label: 'Matriz de Práticas', icon: '🧪', showScheduleFields: true },
+  calendarioEventos: { key: 'calendarioEventos', label: 'Calendário de Eventos', icon: '📆', showScheduleFields: true },
+  calendarioAvaliacoes: { key: 'calendarioAvaliacoes', label: 'Calendário de Avaliações', icon: '📝', showScheduleFields: true },
+  guiasEstudo: { key: 'guiasEstudo', label: 'Guião de Estudo', icon: '📖' },
+  avaliacoes: {
+    key: 'avaliacoes',
+    label: 'Avaliações (1ª, 2ª e 3ª)',
+    icon: '✅',
+    defaultCategoria: '1ª Avaliação',
+    categories: [
+      { value: '1ª Avaliação', label: '1ª Avaliação' },
+      { value: '2ª Avaliação', label: '2ª Avaliação' },
+      { value: '3ª Avaliação', label: '3ª Avaliação' },
+    ],
+  },
+  praticasModulo: { key: 'praticasModulo', label: 'Práticas dos Módulos', icon: '🔧', showScheduleFields: true },
+  exames: {
+    key: 'exames',
+    label: 'Calendário de Exames',
+    icon: '📄',
+    defaultCategoria: 'normal',
+    showScheduleFields: true,
+    categories: [
+      { value: 'competencias', label: 'Exames de Competências' },
+      { value: 'normal', label: 'Exames Normais' },
+      { value: 'recorrencia', label: 'Exames de Recorrência' },
+    ],
+  },
+  manuais: { key: 'manuais', label: 'Manual de Referência', icon: '📚' },
+  linksVirtuais: { key: 'linksVirtuais', label: 'Links Virtuais das Aulas', icon: '🔗' },
+  recursosDigitaisItems: { key: 'recursosDigitaisItems', label: 'Recursos Digitais', icon: '🔬' },
+  microcredenciais: { key: 'microcredenciais', label: 'Microcredenciais', icon: '🎖️' },
+};
 
 /* ────────────────────────────────────────────────────────────────────────────
    CHAT ROOM SECTION (Substituído pelo Chat Geral ISPOTEC com nome Chat Room)
@@ -40,7 +85,8 @@ function PresencasSection({ sala, user, isAdmin, isDocente }) {
   const [filtroData, setFiltroData] = useState('');
 
   const salaId = sala?.id || sala?._id || 'geral';
-  const isEstudante = user && user.tipo === 'estudante';
+  const roleNorm = String(user?.tipo || '').toLowerCase().trim();
+  const isEstudante = !user || !['admin', 'especialista', 'administrador', 'diretor', 'coordenador', 'docente'].includes(roleNorm);
 
   const carregarDadosPresenca = async () => {
     setLoading(true);
@@ -516,9 +562,21 @@ export default function HomeSchoolSalaVirtual() {
   const { user, isAdmin: isAuthAdmin } = useAuth();
   const { isIfoptec } = useInstitution();
 
-  const isAdmin = Boolean(isAuthAdmin || (user && (user.tipo === 'especialista' || user.tipo === 'admin')));
-  const isDocente = Boolean(user && user.tipo === 'docente');
-  const canManage = isAdmin || isDocente;
+  const localPerms = getFrontendClassroomPermissions(user);
+  const [serverPerms, setServerPerms] = useState(null);
+  const perms = serverPerms || localPerms;
+  const isAdmin = perms.role === 'admin' || Boolean(isAuthAdmin);
+  const isCoordenador = perms.role === 'coordenador';
+  const isDocente = perms.role === 'docente';
+  const canCreate = perms.canCreate;
+  const canEdit = perms.canEdit;
+  const canDelete = perms.canDelete;
+  const canManage = canEdit; // Somente Admin e Coordenador editam estruturas existentes
+
+  const [rbacRecordModal, setRbacRecordModal] = useState(null); // { mode: 'create' | 'edit', sectionKey, item }
+  const [rbacDetailModal, setRbacDetailModal] = useState(null); // { sectionLabel, item }
+  const [rbacDeleteModal, setRbacDeleteModal] = useState(null); // { sectionKey, item }
+  const [rbacSubmitting, setRbacSubmitting] = useState(false);
 
   const [sala, setSala] = useState(null);
   const [conteudo, setConteudo] = useState(null);
@@ -571,7 +629,11 @@ export default function HomeSchoolSalaVirtual() {
       if (s) {
         setSala(s);
         const salaId = s.id || s._id;
-        let c = homeSchoolService.getSalaConteudo(salaId);
+        const loaded = await homeSchoolService.getSalaConteudos(salaId);
+        let c = loaded.conteudo;
+        if (loaded.permissoes) {
+          setServerPerms(loaded.permissoes);
+        }
 
         // Sincronizar URL persistente do Ambiente de Laboratório Virtual ISPOTEC da base de dados
         const persistedLabUrl = await homeSchoolService.getLabVirtualUrl(salaId);
@@ -582,9 +644,7 @@ export default function HomeSchoolSalaVirtual() {
               : l
           );
           c = { ...c, linksVirtuais: updatedLinks };
-          try {
-            localStorage.setItem(`ispotec_homeschool_sala_${salaId}`, JSON.stringify(c));
-          } catch (_) {}
+          homeSchoolService.saveSalaConteudo(salaId, c);
         }
 
         setConteudo(c);
@@ -649,6 +709,103 @@ export default function HomeSchoolSalaVirtual() {
     showFeedback(successMessage, 'sucesso');
     setModalType(null);
   };
+
+  const handlePersistSingletonSection = async (section, payload, successMessage = 'Secção actualizada com sucesso!') => {
+    if (!canEdit) {
+      showFeedback('Apenas administradores e coordenadores podem editar esta secção.', 'erro');
+      return;
+    }
+    const salaId = sala?.id || sala?._id || actualId;
+    try {
+      const res = await homeSchoolService.updateSalaSingletonSection(
+        salaId,
+        section,
+        payload,
+        homeSchoolService.getDefaultSalaConteudo()
+      );
+      if (res?.dados) {
+        const merged = { ...conteudo, ...res.dados };
+        setConteudo(merged);
+        homeSchoolService.saveSalaConteudo(salaId, merged);
+      } else {
+        handleSaveConteudo({ ...conteudo, [section]: payload }, successMessage);
+        return;
+      }
+      showFeedback(res?.mensagem || successMessage, 'sucesso');
+      setModalType(null);
+    } catch (err) {
+      showFeedback(err?.message || 'Erro ao guardar alterações no servidor.', 'erro');
+    }
+  };
+
+  const handleSubmitRbacRecord = async (payload) => {
+    if (!rbacRecordModal) return;
+    const { mode, sectionKey, item } = rbacRecordModal;
+    if (mode === 'create' && !canCreate) {
+      showFeedback('Não possui permissão para criar conteúdos.', 'erro');
+      return;
+    }
+    if (mode === 'edit' && !canEdit) {
+      showFeedback('Apenas administradores e coordenadores podem editar conteúdos publicados.', 'erro');
+      return;
+    }
+
+    const salaId = sala?.id || sala?._id || actualId;
+    setRbacSubmitting(true);
+    try {
+      const seedDefaults = { ...homeSchoolService.getDefaultSalaConteudo(), ...conteudo };
+      const res = mode === 'edit'
+        ? await homeSchoolService.updateSalaConteudoItem(salaId, sectionKey, item.id, payload, seedDefaults)
+        : await homeSchoolService.createSalaConteudoItem(salaId, sectionKey, payload, seedDefaults);
+
+      if (res?.dados) {
+        const merged = { ...conteudo, ...res.dados };
+        setConteudo(merged);
+        homeSchoolService.saveSalaConteudo(salaId, merged);
+      }
+      setRbacRecordModal(null);
+      showFeedback(res?.mensagem || (mode === 'edit' ? 'Conteúdo actualizado com sucesso!' : 'Conteúdo publicado com sucesso!'), 'sucesso');
+    } catch (err) {
+      showFeedback(err?.message || 'Operação não autorizada ou erro ao guardar no servidor.', 'erro');
+    } finally {
+      setRbacSubmitting(false);
+    }
+  };
+
+  const handleConfirmRbacDelete = async () => {
+    if (!rbacDeleteModal || !canDelete) {
+      showFeedback('Apenas administradores podem eliminar conteúdos.', 'erro');
+      return;
+    }
+    const { sectionKey, item } = rbacDeleteModal;
+    const salaId = sala?.id || sala?._id || actualId;
+    setRbacSubmitting(true);
+    try {
+      const seedDefaults = { ...homeSchoolService.getDefaultSalaConteudo(), ...conteudo };
+      const res = await homeSchoolService.deleteSalaConteudoItem(salaId, sectionKey, item.id, seedDefaults);
+      if (res?.dados) {
+        const merged = { ...conteudo, ...res.dados };
+        setConteudo(merged);
+        homeSchoolService.saveSalaConteudo(salaId, merged);
+      }
+      setRbacDeleteModal(null);
+      showFeedback(res?.mensagem || 'Conteúdo eliminado com sucesso!', 'sucesso');
+    } catch (err) {
+      showFeedback(err?.message || 'Erro ao eliminar conteúdo.', 'erro');
+    } finally {
+      setRbacSubmitting(false);
+    }
+  };
+
+  const getSectionActionProps = (sectionKey, isItemEditable) => ({
+    items: conteudo?.[sectionKey] || [],
+    perms,
+    onCreateClick: () => setRbacRecordModal({ mode: 'create', sectionKey, item: {} }),
+    onViewClick: (item) => setRbacDetailModal({ sectionLabel: CLASSROOM_SECTION_CONFIG[sectionKey]?.label || sectionKey, item }),
+    onEditClick: (item) => setRbacRecordModal({ mode: 'edit', sectionKey, item }),
+    onDeleteClick: (item) => setRbacDeleteModal({ sectionKey, item }),
+    isItemEditable,
+  });
 
   // Add Item Handlers
   const handleAddManual = (e) => {
@@ -923,7 +1080,7 @@ export default function HomeSchoolSalaVirtual() {
   };
 
   const filterByState = (items = []) => {
-    if (canManage) return items;
+    if (perms?.canViewAllDrafts) return items;
     // Estudantes só visualizam conteúdos publicados ou atualizados
     return items.filter(item => item.estado !== 'Rascunho' && item.estado !== 'Arquivado');
   };
@@ -1897,6 +2054,8 @@ export default function HomeSchoolSalaVirtual() {
             <span>👨‍🏫 <strong>Docente Responsável:</strong> {sala.docente}</span>
             <span>•</span>
             <span>👥 <strong>Turma:</strong> {sala.total_membros || 25} Estudantes</span>
+            <span>•</span>
+            <span>🛡️ <strong>Perfil:</strong> {perms.label}{perms.role === 'estudante' ? ' (Consulta)' : ''}</span>
           </div>
         </div>
 
@@ -2141,10 +2300,14 @@ export default function HomeSchoolSalaVirtual() {
                   <p><strong>Docente:</strong> {sala.docente}</p>
                   <p><strong>Data de Início:</strong> {sala.dataInicio} · <strong>Data de Término:</strong> {sala.dataTermino}</p>
                 </div>
-                <div className="plan-section-block">
-                  <h4>⏰ Turnos e Horários</h4>
-                  <p style={{ color: '#64748b', fontSize: '.9rem' }}>O horário detalhado deste módulo é disponibilizado pelo ADMIN. Consulte o secretariado académico ou o seu coordenador de curso para obter o horário actualizado.</p>
-                </div>
+                <ClassroomRecordsSection
+                  title="Horários e Turnos Publicados"
+                  icon="⏰"
+                  description="Consulte os horários detalhados, turnos e ficheiros de distribuição lectiva."
+                  createLabel="+ Adicionar Horário"
+                  emptyMessage="Nenhum horário detalhado publicado ainda."
+                  {...getSectionActionProps('horarios')}
+                />
               </div>
             )}
 
@@ -2153,9 +2316,9 @@ export default function HomeSchoolSalaVirtual() {
               <div>
                 <div className="content-header-bar">
                   <h2 className="content-header-title"><span>📅</span> Matriz de Sessões (Teoria)</h2>
-                  {canManage && (
+                  {canCreate && (
                     <button type="button" className="btn-action-add" onClick={() => { setFormData({ tipo_sessao: 'Teórica', data: new Date().toISOString().substring(0,10), hora_inicio: '08:00', hora_fim: '10:00', duracao_prevista_minutos: 120, tema: '', objectivos: '', conteudos: '', actividades: '', materiais: '' }); setModalType('novasessao'); }}>
-                      + Nova Sessão Teórica
+                      + Criar Sessão Teórica
                     </button>
                   )}
                 </div>
@@ -2163,7 +2326,7 @@ export default function HomeSchoolSalaVirtual() {
                   <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#94a3b8' }}>
                     <div style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>📅</div>
                     <p>Nenhuma sessão teórica planificada ainda.</p>
-                    {canManage && <button className="btn-action-add" style={{ marginTop: '.75rem' }} onClick={() => setModalType('novasessao')}>+ Planificar Sessão</button>}
+                    {canCreate && <button className="btn-action-add" style={{ marginTop: '.75rem' }} onClick={() => setModalType('novasessao')}>+ Planificar Sessão</button>}
                   </div>
                 ) : (
                   <div style={{ overflowX: 'auto' }}>
@@ -2175,6 +2338,7 @@ export default function HomeSchoolSalaVirtual() {
                         <th style={{ padding: '.65rem .85rem', textAlign: 'left', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#374151' }}>Tema</th>
                         <th style={{ padding: '.65rem .85rem', textAlign: 'left', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#374151' }}>Estado</th>
                         <th style={{ padding: '.65rem .85rem', textAlign: 'left', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#374151' }}>Sumário</th>
+                        <th style={{ padding: '.65rem .85rem', textAlign: 'left', borderBottom: '1px solid #e2e8f0', fontWeight: 700, color: '#374151' }}>Acções</th>
                       </tr></thead>
                       <tbody>
                         {sessoes.filter(s => s.tipo_sessao === 'Teórica' || !s.tipo_sessao).map(s => (
@@ -2185,6 +2349,47 @@ export default function HomeSchoolSalaVirtual() {
                             <td style={{ padding: '.6rem .85rem', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.tema}</td>
                             <td style={{ padding: '.6rem .85rem' }}><span style={{ background: '#dbeafe', color: '#1d4ed8', padding: '.18rem .55rem', borderRadius: '5px', fontSize: '.72rem', fontWeight: 700 }}>{s.estado || 'Agendada'}</span></td>
                             <td style={{ padding: '.6rem .85rem' }}>{s.sumario?.registado ? <span style={{ background: '#d1fae5', color: '#065f46', padding: '.18rem .55rem', borderRadius: '5px', fontSize: '.72rem', fontWeight: 700 }}>✓ Registado</span> : <span style={{ background: '#fef3c7', color: '#92400e', padding: '.18rem .55rem', borderRadius: '5px', fontSize: '.72rem', fontWeight: 700 }}>Pendente</span>}</td>
+                            <td style={{ padding: '.6rem .85rem', display: 'flex', gap: '.35rem', flexWrap: 'wrap' }}>
+                              <button
+                                type="button"
+                                className="btn btn-secondary"
+                                style={{ fontSize: '.72rem', padding: '.22rem .5rem' }}
+                                onClick={() => setRbacDetailModal({
+                                  sectionLabel: 'Matriz de Sessões (Teoria)',
+                                  item: {
+                                    titulo: s.tema,
+                                    descricao: [s.objectivos, s.conteudos, s.actividades].filter(Boolean).join('\n\n'),
+                                    modulo: s.disciplina || sala.modulo,
+                                    data: s.data_sessao || s.data,
+                                    hora: `${s.hora_inicio || ''} - ${s.hora_fim || ''}`,
+                                    criado_por_nome: s.docente_nome,
+                                    estado: s.estado || 'Agendada',
+                                  },
+                                })}
+                              >
+                                👁️ Visualizar
+                              </button>
+                              {canEdit && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ fontSize: '.72rem', padding: '.22rem .5rem', borderColor: '#f59e0b', color: '#b45309' }}
+                                  onClick={() => { setSelectedSessao(s); setFormData({ nova_data: s.data_sessao || s.data, nova_hora_inicio: s.hora_inicio, nova_hora_fim: s.hora_fim, motivo: '' }); setModalType('reagendar'); }}
+                                >
+                                  ✏️ Editar
+                                </button>
+                              )}
+                              {canDelete && (
+                                <button
+                                  type="button"
+                                  className="btn btn-secondary"
+                                  style={{ fontSize: '.72rem', padding: '.22rem .5rem', borderColor: '#ef4444', color: '#dc2626' }}
+                                  onClick={() => handleDeleteSessao(s._id || s.id)}
+                                >
+                                  🗑️ Apagar
+                                </button>
+                              )}
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -2197,55 +2402,31 @@ export default function HomeSchoolSalaVirtual() {
             {/* MATRIZ DE PRÁTICAS */}
             {activeTab === 'matriz-praticas' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title"><span>🧪</span> Matriz de Práticas</h2>
-                  {canManage && (
-                    <button type="button" className="btn-action-add" onClick={() => { setFormData({ tipo: 'Prática', data: new Date().toISOString().substring(0,10), descricao: '', conteudo: '', materiais: '', estado: 'Publicado' }); setModalType('aula'); }}>
-                      + Nova Aula Prática
-                    </button>
-                  )}
-                </div>
-                {filterByState(conteudo.aulas?.filter(a => a.tipo === 'Prática' || a.tipo === 'Laboratório') || []).length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#94a3b8' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>🧪</div>
-                    <p>Nenhuma aula prática disponibilizada ainda.</p>
-                    {canManage && <button className="btn-action-add" style={{ marginTop: '.75rem' }} onClick={() => { setFormData({ tipo: 'Prática', data: new Date().toISOString().substring(0,10), descricao: '', conteudo: '', materiais: '', estado: 'Publicado' }); setModalType('aula'); }}>+ Adicionar Prática</button>}
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    {filterByState(conteudo.aulas?.filter(a => a.tipo === 'Prática' || a.tipo === 'Laboratório') || []).map(a => (
-                      <div key={a.id} className="item-box">
-                        <div className="item-header">
-                          <div>
-                            <h4 className="item-title">🧪 {a.titulo}</h4>
-                            <div className="item-meta"><span>📅 {a.data}</span><span>🔬 {a.tipo}</span></div>
-                          </div>
-                          <span className={`badge-estado badge-${(a.estado||'publicado').toLowerCase().replace(' ','-')}`}>{a.estado}</span>
-                        </div>
-                        {a.descricao && <p className="item-desc">{a.descricao}</p>}
-                        {a.materiais && <div style={{ fontSize: '.82rem', color: '#475569', marginTop: '.35rem' }}>📎 <strong>Materiais:</strong> {a.materiais}</div>}
-                        {canManage && <div style={{ marginTop: '.75rem', display: 'flex', gap: '.5rem' }}><button className="btn-action-add" style={{ background: '#dc2626' }} onClick={() => handleDeleteItem('aulas', a.id)}>🗑️ Remover</button></div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <ClassroomRecordsSection
+                  title="Matriz de Práticas"
+                  icon="🧪"
+                  description={`Sessões práticas, laboratórios e actividades aplicadas — ${sala.modulo || sala.nome}`}
+                  createLabel="+ Criar Prática"
+                  emptyMessage="Nenhuma aula prática disponibilizada ainda."
+                  {...getSectionActionProps('matrizPraticas')}
+                />
               </div>
             )}
 
             {/* CALENDÁRIO DE EVENTOS */}
             {activeTab === 'calendario-eventos' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title"><span>📆</span> Calendário de Eventos</h2>
-                </div>
                 <div className="plan-section-block">
                   <h4>📆 Eventos do Módulo — {sala.modulo || sala.nome}</h4>
                   <p style={{ color: '#64748b', fontSize: '.9rem' }}>O calendário de eventos inclui palestras, seminários, workshops, visitas de estudo e outras actividades extracurriculares relacionadas com o módulo.</p>
                 </div>
-                <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#94a3b8', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1' }}>
-                  <div style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>📆</div>
-                  <p>Nenhum evento agendado ainda. Os eventos serão disponibilizados pelo ADMIN ou Docente.</p>
-                </div>
+                <ClassroomRecordsSection
+                  title="Calendário de Eventos"
+                  icon="📆"
+                  createLabel="+ Criar Evento"
+                  emptyMessage="Nenhum evento agendado ainda."
+                  {...getSectionActionProps('calendarioEventos')}
+                />
               </div>
             )}
 
@@ -2274,6 +2455,13 @@ export default function HomeSchoolSalaVirtual() {
                     </div>
                   ))}
                 </div>
+                <ClassroomRecordsSection
+                  title="Datas e Cronogramas Publicados"
+                  icon="📝"
+                  createLabel="+ Criar Data de Avaliação"
+                  emptyMessage="Nenhum cronograma detalhado publicado ainda."
+                  {...getSectionActionProps('calendarioAvaliacoes')}
+                />
               </div>
             )}
 
@@ -2283,69 +2471,49 @@ export default function HomeSchoolSalaVirtual() {
                 <div className="content-header-bar">
                   <h2 className="content-header-title"><span>✅</span> Avaliações (1ª, 2ª e 3ª)</h2>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
                   {[
                     { num: '1ª', icon: '✅', bg: '#eff6ff', borda: '#bfdbfe', cor: '#1d4ed8' },
                     { num: '2ª', icon: '✅', bg: '#f0fdf4', borda: '#bbf7d0', cor: '#047857' },
                     { num: '3ª', icon: '✅', bg: '#faf5ff', borda: '#e9d5ff', cor: '#7e22ce' },
                   ].map((av, i) => (
-                    <div key={i} style={{ background: av.bg, border: `1px solid ${av.borda}`, borderRadius: '12px', padding: '1.25rem' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem' }}>
-                        <h4 style={{ margin: 0, color: av.cor, fontWeight: 700, fontSize: '1rem' }}>{av.icon} {av.num} Avaliação — {sala.modulo || sala.nome}</h4>
-                        <span style={{ background: av.borda, color: av.cor, fontSize: '.72rem', fontWeight: 700, padding: '.18rem .55rem', borderRadius: '5px' }}>Pendente</span>
+                    <div key={i} style={{ background: av.bg, border: `1px solid ${av.borda}`, borderRadius: '12px', padding: '1.1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.45rem' }}>
+                        <h4 style={{ margin: 0, color: av.cor, fontWeight: 700, fontSize: '.96rem' }}>{av.icon} {av.num} Avaliação</h4>
+                        <span style={{ background: av.borda, color: av.cor, fontSize: '.7rem', fontWeight: 700, padding: '.15rem .5rem', borderRadius: '5px' }}>
+                          {(conteudo?.avaliacoes || []).filter((x) => String(x.categoria || '').startsWith(av.num)).length}
+                        </span>
                       </div>
-                      <p style={{ margin: 0, fontSize: '.88rem', color: '#475569' }}>
-                        A {av.num.toLowerCase()} avaliação será realizada conforme o calendário académico. As fichas e critérios de avaliação serão disponibilizados pelo Docente responsável nesta secção.
+                      <p style={{ margin: 0, fontSize: '.82rem', color: '#475569' }}>
+                        Fichas e critérios da {av.num.toLowerCase()} avaliação do módulo.
                       </p>
-                      {canManage && (
-                        <div style={{ marginTop: '.75rem' }}>
-                          <button className="btn-action-add" style={{ fontSize: '.82rem', padding: '.4rem .85rem' }}>📤 Publicar Ficha de Avaliação</button>
-                        </div>
-                      )}
                     </div>
                   ))}
                 </div>
+                <ClassroomRecordsSection
+                  title="Fichas e Registos de Avaliação"
+                  icon="✅"
+                  createLabel="+ Criar Avaliação"
+                  emptyMessage="Nenhuma avaliação publicada ainda."
+                  {...getSectionActionProps('avaliacoes')}
+                />
               </div>
             )}
 
             {/* PRÁTICAS DOS MÓDULOS */}
             {activeTab === 'praticas-modulo' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title"><span>🔧</span> Práticas dos Módulos</h2>
-                  {canManage && (
-                    <button type="button" className="btn-action-add" onClick={() => { setFormData({ tipo: 'Prática', data: new Date().toISOString().substring(0,10), descricao: '', conteudo: '', materiais: '', estado: 'Publicado' }); setModalType('aula'); }}>
-                      + Adicionar Prática
-                    </button>
-                  )}
-                </div>
                 <div className="plan-section-block">
                   <h4>🔧 Actividades Práticas — {sala.modulo || sala.nome}</h4>
                   <p style={{ color: '#64748b', fontSize: '.9rem' }}>Esta secção apresenta todas as actividades práticas, exercícios aplicados, casos de estudo e tarefas práticas do módulo.</p>
                 </div>
-                {filterByState(conteudo.aulas || []).length === 0 ? (
-                  <div style={{ textAlign: 'center', padding: '2.5rem 1rem', color: '#94a3b8', background: '#f8fafc', borderRadius: '10px', border: '1px dashed #cbd5e1' }}>
-                    <div style={{ fontSize: '2.5rem', marginBottom: '.75rem' }}>🔧</div>
-                    <p>Nenhuma actividade prática disponibilizada ainda.</p>
-                    {canManage && <button className="btn-action-add" style={{ marginTop: '.75rem' }} onClick={() => { setFormData({ tipo: 'Prática', data: new Date().toISOString().substring(0,10), descricao: '', conteudo: '', materiais: '', estado: 'Publicado' }); setModalType('aula'); }}>+ Adicionar</button>}
-                  </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                    {filterByState(conteudo.aulas || []).map(a => (
-                      <div key={a.id} className="item-box">
-                        <div className="item-header">
-                          <div>
-                            <h4 className="item-title">{a.tipo === 'Prática' ? '🧪' : '📘'} {a.titulo}</h4>
-                            <div className="item-meta"><span>📅 {a.data}</span><span>{a.tipo}</span></div>
-                          </div>
-                          <span className={`badge-estado badge-${(a.estado||'publicado').toLowerCase().replace(' ','-')}`}>{a.estado}</span>
-                        </div>
-                        {a.descricao && <p className="item-desc">{a.descricao}</p>}
-                        {canManage && <div style={{ marginTop: '.75rem', display: 'flex', gap: '.5rem' }}><button className="btn-action-add" style={{ background: '#dc2626', fontSize: '.8rem', padding: '.35rem .75rem' }} onClick={() => handleDeleteItem('aulas', a.id)}>🗑️ Remover</button></div>}
-                      </div>
-                    ))}
-                  </div>
-                )}
+                <ClassroomRecordsSection
+                  title="Práticas dos Módulos"
+                  icon="🔧"
+                  createLabel="+ Criar Prática do Módulo"
+                  emptyMessage="Nenhuma actividade prática disponibilizada ainda."
+                  {...getSectionActionProps('praticasModulo')}
+                />
               </div>
             )}
 
@@ -2362,30 +2530,28 @@ export default function HomeSchoolSalaVirtual() {
                     { key: 'recorrencia', tipo: 'Exames de Recorrência', icon: '🔄', bg: '#fff1f2', borda: '#fecdd3', cor: '#9f1239', desc: 'O exame de recorrência destina-se a estudantes que não obtiveram aprovação no exame normal. Data e condições de acesso são definidas pelos serviços académicos.' },
                   ].map((cat) => {
                     const scheduled = Array.isArray(conteudo?.exames)
-                      ? conteudo.exames.filter((e) => (e.categoria || '').toLowerCase() === cat.key)
+                      ? filterByState(conteudo.exames).filter((e) => (e.categoria || '').toLowerCase() === cat.key)
                       : [];
                     return (
-                      <div key={cat.key} style={{ background: cat.bg, border: `1px solid ${cat.borda}`, borderRadius: '12px', padding: '1.5rem' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-                          <h4 style={{ margin: 0, color: cat.cor, fontWeight: 700, fontSize: '1.05rem' }}>{cat.icon} {cat.tipo}</h4>
+                      <div key={cat.key} style={{ background: cat.bg, border: `1px solid ${cat.borda}`, borderRadius: '12px', padding: '1.25rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.55rem', flexWrap: 'wrap', gap: '.5rem' }}>
+                          <h4 style={{ margin: 0, color: cat.cor, fontWeight: 700, fontSize: '1rem' }}>{cat.icon} {cat.tipo}</h4>
                           <span style={{ background: cat.borda, color: cat.cor, fontSize: '.72rem', fontWeight: 700, padding: '.18rem .55rem', borderRadius: '5px' }}>
                             {scheduled.length > 0 ? `${scheduled.length} agendado(s)` : 'Ainda não existem exames agendados'}
                           </span>
                         </div>
-                        <p style={{ margin: 0, fontSize: '.9rem', color: '#475569', lineHeight: 1.6 }}>{cat.desc}</p>
-                        {scheduled.length > 0 && (
-                          <div style={{ marginTop: '.85rem', display: 'grid', gap: '.55rem' }}>
-                            {scheduled.map((exItem, idx) => (
-                              <div key={exItem.id || idx} style={{ background: '#fff', border: `1px solid ${cat.borda}`, borderRadius: '8px', padding: '.75rem .9rem', fontSize: '.85rem', color: '#1e293b' }}>
-                                <strong>{exItem.modulo || sala.modulo || sala.nome}</strong> — {exItem.data || 'Data a confirmar'} {exItem.hora ? `às ${exItem.hora}` : ''} · {exItem.local || exItem.modalidade || 'Local a definir'} ({exItem.estado || 'Agendado'})
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <p style={{ margin: 0, fontSize: '.86rem', color: '#475569', lineHeight: 1.5 }}>{cat.desc}</p>
                       </div>
                     );
                   })}
                 </div>
+                <ClassroomRecordsSection
+                  title="Exames e Pautas Publicadas"
+                  icon="📄"
+                  createLabel="+ Criar Exame"
+                  emptyMessage="Ainda não existem exames agendados nesta sala."
+                  {...getSectionActionProps('exames')}
+                />
               </div>
             )}
 
@@ -2442,7 +2608,7 @@ export default function HomeSchoolSalaVirtual() {
                   <h2 className="content-header-title">
                     <span>📋</span> Plano Analítico da Disciplina
                   </h2>
-                  {canManage && (
+                  {canEdit && (
                     <button
                       type="button"
                       className="btn-action-add"
@@ -2504,6 +2670,14 @@ export default function HomeSchoolSalaVirtual() {
                   <h4>📖 Bibliografia Recomendada</h4>
                   <p style={{ whiteSpace: 'pre-line' }}>{conteudo.planoAnalitico?.bibliografia}</p>
                 </div>
+
+                <ClassroomRecordsSection
+                  title="Documentos e Anexos do Plano Analítico"
+                  icon="📋"
+                  createLabel="+ Criar Plano / Anexo"
+                  emptyMessage="Nenhum anexo de plano analítico publicado ainda."
+                  {...getSectionActionProps('planosAnaliticosItens')}
+                />
               </div>
             )}
 
@@ -2514,7 +2688,7 @@ export default function HomeSchoolSalaVirtual() {
                   <h2 className="content-header-title">
                     <span>📜</span> Plano Curricular Institucional
                   </h2>
-                  {canManage && (
+                  {canEdit && (
                     <button
                       type="button"
                       className="btn-action-add"
@@ -2552,6 +2726,14 @@ export default function HomeSchoolSalaVirtual() {
                   <h4>📋 Normas de Avaliação Curricular</h4>
                   <p>{conteudo.planoCurricular?.sistemaAvaliacao}</p>
                 </div>
+
+                <ClassroomRecordsSection
+                  title="Documentos do Plano Curricular"
+                  icon="📜"
+                  createLabel="+ Criar Documento Curricular"
+                  emptyMessage="Nenhum documento curricular adicional publicado."
+                  {...getSectionActionProps('planosCurricularesItens')}
+                />
               </div>
             )}
 
@@ -2603,7 +2785,7 @@ export default function HomeSchoolSalaVirtual() {
                       </button>
                     </div>
 
-                    {canManage && subTabSessoes === 'planificacao' && (
+                    {canCreate && subTabSessoes === 'planificacao' && (
                       <button
                         type="button"
                         className="btn-action-add"
@@ -2656,9 +2838,9 @@ export default function HomeSchoolSalaVirtual() {
                         <div style={{ fontSize: '2.2rem', marginBottom: '0.5rem' }}>📅</div>
                         <h4 style={{ margin: '0 0 0.4rem', color: '#1e293b' }}>Nenhuma sessão planificada para esta disciplina</h4>
                         <p style={{ margin: '0 0 1rem', color: '#64748b', fontSize: '0.88rem' }}>
-                          {canManage ? 'Comece por planificar a matriz cronológica de aulas teóricas e práticas.' : 'As sessões serão disponibilizadas pelo docente responsável.'}
+                          {canCreate ? 'Comece por planificar a matriz cronológica de aulas teóricas e práticas.' : 'As sessões serão disponibilizadas pelo docente responsável.'}
                         </p>
-                        {canManage && (
+                        {canCreate && (
                           <button
                             type="button"
                             className="btn btn-primary"
@@ -2781,14 +2963,16 @@ export default function HomeSchoolSalaVirtual() {
                                       </button>
                                     )}
 
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteSessao(sId)}
-                                      style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                                      title="Eliminar sessão"
-                                    >
-                                      🗑️
-                                    </button>
+                                    {canDelete && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteSessao(sId)}
+                                        style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                                        title="Eliminar sessão"
+                                      >
+                                        🗑️
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                               </div>
@@ -2964,136 +3148,28 @@ export default function HomeSchoolSalaVirtual() {
             {/* 5. MANUAIS */}
             {activeTab === 'manuais' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title">
-                    <span>📚</span> Manuais e Textos de Apoio
-                  </h2>
-                  {canManage && (
-                    <button
-                      type="button"
-                      className="btn-action-add"
-                      onClick={() => {
-                        setFormData({ versao: 'v1.0', estado: 'Publicado', tipo: 'PDF' });
-                        setModalType('manual');
-                      }}
-                    >
-                      + Disponibilizar Manual
-                    </button>
-                  )}
-                </div>
-
-                {filterByState(conteudo.manuais || []).length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontStyle: 'italic' }}>Nenhum manual disponibilizado ainda.</p>
-                ) : (
-                  filterByState(conteudo.manuais || []).map(manual => (
-                    <div className="item-box" key={manual.id}>
-                      <div className="item-header">
-                        <div>
-                          <h3 className="item-title">{manual.titulo}</h3>
-                          <div className="item-meta">
-                            <span>✍️ {manual.autor}</span>
-                            <span>•</span>
-                            <span>🏷️ Versão: {manual.versao}</span>
-                            <span>•</span>
-                            <span>📅 {manual.data}</span>
-                            <span>•</span>
-                            <span className={`badge-estado badge-${manual.estado.toLowerCase()}`}>{manual.estado}</span>
-                          </div>
-                        </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem('manuais', manual.id)}
-                            style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                          >
-                            🗑️
-                          </button>
-                        )}
-                      </div>
-                      <p className="item-desc">{manual.descricao}</p>
-                      <div style={{ marginTop: '0.75rem' }}>
-                        <a
-                          href={manual.ficheiro_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-primary"
-                          style={{ fontSize: '0.85rem', padding: '0.4rem 0.9rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-                        >
-                          📥 Descarregar / Visualizar Manual ({manual.ficheiro_nome})
-                        </a>
-                      </div>
-                    </div>
-                  ))
-                )}
+                <ClassroomRecordsSection
+                  title="Manual de Referência — Manuais e Textos de Apoio"
+                  icon="📚"
+                  description="Manuais oficiais, sebentas e textos de apoio da disciplina."
+                  createLabel="+ Criar Manual"
+                  emptyMessage="Nenhum manual disponibilizado ainda."
+                  {...getSectionActionProps('manuais')}
+                />
               </div>
             )}
 
             {/* 6. GUIAS DE ESTUDO */}
             {activeTab === 'guias-estudo' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title">
-                    <span>📖</span> Guias de Estudo e Roteiros de Aprendizagem
-                  </h2>
-                  {canManage && (
-                    <button
-                      type="button"
-                      className="btn-action-add"
-                      onClick={() => {
-                        setFormData({ estado: 'Publicado' });
-                        setModalType('guia');
-                      }}
-                    >
-                      + Criar Guia de Estudo
-                    </button>
-                  )}
-                </div>
-
-                {filterByState(conteudo.guiasEstudo || []).length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontStyle: 'italic' }}>Nenhum guia de estudo disponível no momento.</p>
-                ) : (
-                  filterByState(conteudo.guiasEstudo || []).map(guia => (
-                    <div className="item-box" key={guia.id}>
-                      <div className="item-header">
-                        <div>
-                          <h3 className="item-title">{guia.titulo}</h3>
-                          <div className="item-meta">
-                            <span>📅 Publicado em: {guia.data}</span>
-                            <span>•</span>
-                            <span className={`badge-estado badge-${guia.estado.toLowerCase()}`}>{guia.estado}</span>
-                          </div>
-                        </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem('guiasEstudo', guia.id)}
-                            style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                          >
-                            🗑️
-                          </button>
-                        )}
-                      </div>
-                      <p className="item-desc">{guia.descricao}</p>
-                      {guia.orientacoes && (
-                        <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', margin: '0.5rem 0', fontSize: '0.88rem' }}>
-                          <strong>🧭 Orientações do Docente:</strong>
-                          <p style={{ margin: '0.25rem 0 0' }}>{guia.orientacoes}</p>
-                        </div>
-                      )}
-                      {guia.exercicios && (
-                        <div style={{ background: '#f0fdf4', padding: '0.75rem', borderRadius: '8px', margin: '0.5rem 0', fontSize: '0.88rem' }}>
-                          <strong>✍️ Exercícios e Atividades de Preparação:</strong>
-                          <p style={{ margin: '0.25rem 0 0', whiteSpace: 'pre-line' }}>{guia.exercicios}</p>
-                        </div>
-                      )}
-                      {guia.leituras && (
-                        <div style={{ fontSize: '0.82rem', color: '#64748b', marginTop: '0.4rem' }}>
-                          📚 <strong>Leituras Recomendadas:</strong> {guia.leituras}
-                        </div>
-                      )}
-                    </div>
-                  ))
-                )}
+                <ClassroomRecordsSection
+                  title="Guião de Estudo e Roteiros de Aprendizagem"
+                  icon="📖"
+                  description="Roteiros semanais, orientações de estudo, exercícios e leituras recomendadas."
+                  createLabel="+ Criar Guião de Estudo"
+                  emptyMessage="Nenhum guião de estudo disponível no momento."
+                  {...getSectionActionProps('guiasEstudo')}
+                />
               </div>
             )}
 
@@ -3169,16 +3245,13 @@ export default function HomeSchoolSalaVirtual() {
                   <h2 className="content-header-title">
                     <span>🔗</span> Links Virtuais das Aulas
                   </h2>
-                  {canManage && (
+                  {canCreate && (
                     <button
                       type="button"
                       className="btn-action-add"
-                      onClick={() => {
-                        setFormData({ tipo: 'Google Meet', estado: 'Publicado' });
-                        setModalType('link');
-                      }}
+                      onClick={() => setRbacRecordModal({ mode: 'create', sectionKey: 'linksVirtuais', item: {} })}
                     >
-                      + Cadastrar Link Virtual
+                      + Criar Link Virtual
                     </button>
                   )}
                 </div>
@@ -3193,16 +3266,30 @@ export default function HomeSchoolSalaVirtual() {
                     <div className="item-box" key={item.id}>
                       <div className="item-header">
                         <div>
-                          <h3 className="item-title">{item.nome}</h3>
+                          <h3 className="item-title">{item.nome || item.titulo}</h3>
                           <div className="item-meta">
-                            <span>💻 Plataforma: <strong>{item.tipo}</strong></span>
+                            <span>💻 Plataforma: <strong>{item.tipo || 'Web'}</strong></span>
                             <span>•</span>
                             <span>📅 {item.data}</span>
+                            {item.criado_por_nome && (
+                              <>
+                                <span>•</span>
+                                <span>✍️ {item.criado_por_nome}</span>
+                              </>
+                            )}
                             <span>•</span>
-                            <span className={`badge-estado badge-${item.estado.toLowerCase()}`}>{item.estado}</span>
+                            <span className={`badge-estado badge-${(item.estado || 'publicado').toLowerCase()}`}>{item.estado || 'Publicado'}</span>
                           </div>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn btn-secondary"
+                            style={{ fontSize: '0.76rem', padding: '0.28rem 0.65rem' }}
+                            onClick={() => setRbacDetailModal({ sectionLabel: 'Links Virtuais das Aulas', item })}
+                          >
+                            👁️ Visualizar
+                          </button>
                           {isAdmin && isLabVirtualIspotec && (
                             <button
                               type="button"
@@ -3212,19 +3299,30 @@ export default function HomeSchoolSalaVirtual() {
                                 setModalType('editLabVirtualUrl');
                               }}
                               className="btn btn-secondary"
-                              style={{ fontSize: '0.78rem', padding: '0.3rem 0.7rem', fontWeight: 600 }}
+                              style={{ fontSize: '0.76rem', padding: '0.28rem 0.65rem', fontWeight: 600 }}
                               title="Editar endereço do Ambiente de Laboratório Virtual ISPOTEC (Apenas Administrador)"
                             >
                               ✏️ Editar URL
                             </button>
                           )}
-                          {canManage && (
+                          {canEdit && !isLabVirtualIspotec && (
                             <button
                               type="button"
-                              onClick={() => handleDeleteItem('linksVirtuais', item.id)}
-                              style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
+                              className="btn btn-secondary"
+                              style={{ fontSize: '0.76rem', padding: '0.28rem 0.65rem', borderColor: '#f59e0b', color: '#b45309' }}
+                              onClick={() => setRbacRecordModal({ mode: 'edit', sectionKey: 'linksVirtuais', item })}
                             >
-                              🗑️
+                              ✏️ Editar
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => setRbacDeleteModal({ sectionKey: 'linksVirtuais', item })}
+                              className="btn btn-secondary"
+                              style={{ fontSize: '0.76rem', padding: '0.28rem 0.65rem', borderColor: '#ef4444', color: '#dc2626' }}
+                            >
+                              🗑️ Apagar
                             </button>
                           )}
                         </div>
@@ -3232,13 +3330,13 @@ export default function HomeSchoolSalaVirtual() {
                       <p className="item-desc">{item.descricao}</p>
                       <div style={{ marginTop: '0.75rem' }}>
                         <a
-                          href={item.url}
+                          href={item.url || item.link_externo}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn btn-primary"
                           style={{ fontSize: '0.85rem', padding: '0.4rem 1rem', display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
                         >
-                          🌐 Aceder à Sessão Virtual ({item.tipo}) ↗
+                          🌐 Aceder à Sessão Virtual ({item.tipo || 'Link'}) ↗
                         </a>
                       </div>
                     </div>
@@ -3251,75 +3349,14 @@ export default function HomeSchoolSalaVirtual() {
             {/* 9. MICROCREDENCIAIS */}
             {activeTab === 'microcredenciais' && (
               <div>
-                <div className="content-header-bar">
-                  <h2 className="content-header-title">
-                    <span>🎖️</span> Microcredenciais da Disciplina
-                  </h2>
-                  {canManage && (
-                    <button
-                      type="button"
-                      className="btn-action-add"
-                      onClick={() => {
-                        setFormData({ badgeIcon: '🎖️', estado: 'Publicado' });
-                        setModalType('micro');
-                      }}
-                    >
-                      + Associar Microcredencial
-                    </button>
-                  )}
-                </div>
-
-                {filterByState(conteudo.microcredenciais || []).length === 0 ? (
-                  <p style={{ color: '#94a3b8', fontStyle: 'italic' }}>Nenhuma microcredencial associada no momento.</p>
-                ) : (
-                  filterByState(conteudo.microcredenciais || []).map(micro => (
-                    <div className="item-box" key={micro.id} style={{ borderLeft: '4px solid #f59e0b' }}>
-                      <div className="item-header">
-                        <div>
-                          <h3 className="item-title">
-                            <span>{micro.badgeIcon || '🎖️'}</span> {micro.nome}
-                          </h3>
-                          <div className="item-meta">
-                            <span>⏱️ Carga: {micro.cargaHoraria}</span>
-                            <span>•</span>
-                            <span>📅 {micro.data}</span>
-                            <span>•</span>
-                            <span className={`badge-estado badge-${micro.estado.toLowerCase()}`}>{micro.estado}</span>
-                          </div>
-                        </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteItem('microcredenciais', micro.id)}
-                            style={{ color: '#ef4444', background: 'none', border: 'none', cursor: 'pointer', fontWeight: 'bold' }}
-                          >
-                            🗑️
-                          </button>
-                        )}
-                      </div>
-                      <p className="item-desc">{micro.descricao}</p>
-                      <div style={{ background: '#fffbeb', padding: '0.6rem 0.85rem', borderRadius: '6px', fontSize: '0.85rem', margin: '0.5rem 0' }}>
-                        <strong>Competências Adquiridas:</strong> {micro.competencias}
-                      </div>
-                      {micro.criterios && (
-                        <div style={{ fontSize: '0.82rem', color: '#92400e', marginBottom: '0.5rem' }}>
-                          📜 <strong>Critérios de Conclusão:</strong> {micro.criterios}
-                        </div>
-                      )}
-                      <div style={{ marginTop: '0.75rem' }}>
-                        <a
-                          href={micro.link}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="btn btn-secondary"
-                          style={{ fontSize: '0.85rem', padding: '0.4rem 0.9rem' }}
-                        >
-                          🌐 Consultar Plataforma de Certificação ↗
-                        </a>
-                      </div>
-                    </div>
-                  ))
-                )}
+                <ClassroomRecordsSection
+                  title="Microcredenciais da Disciplina"
+                  icon="🎖️"
+                  description="Certificações, badges de competências e microcredenciais associadas ao módulo."
+                  createLabel="+ Criar Microcredencial"
+                  emptyMessage="Nenhuma microcredencial associada no momento."
+                  {...getSectionActionProps('microcredenciais')}
+                />
               </div>
             )}
 
@@ -3330,7 +3367,7 @@ export default function HomeSchoolSalaVirtual() {
                   <h2 className="content-header-title">
                     <span>🔬</span> Recursos Digitais
                   </h2>
-                  {canManage && (
+                  {canEdit && (
                     <button
                       type="button"
                       className="btn-action-add"
@@ -3404,6 +3441,14 @@ export default function HomeSchoolSalaVirtual() {
                     ⏰ <em>{conteudo.laboratorioDigital?.instrucoes}</em>
                   </p>
                 </div>
+
+                <ClassroomRecordsSection
+                  title="Materiais e Ferramentas Digitais"
+                  icon="🔬"
+                  createLabel="+ Criar Recurso Digital"
+                  emptyMessage="Nenhum recurso digital adicional publicado."
+                  {...getSectionActionProps('recursosDigitaisItems')}
+                />
               </div>
             )}
 
@@ -4281,11 +4326,10 @@ export default function HomeSchoolSalaVirtual() {
             )}
 
             {/* Modal Editar Plano Analítico */}
-            {modalType === 'editPlanoAnalitico' && (
+            {modalType === 'editPlanoAnalitico' && canEdit && (
               <form onSubmit={(e) => {
                 e.preventDefault();
-                const updated = { ...conteudo, planoAnalitico: formData };
-                handleSaveConteudo(updated, 'Plano Analítico atualizado com sucesso!');
+                handlePersistSingletonSection('planoAnalitico', formData, 'Plano Analítico atualizado com sucesso!');
               }}>
                 <h3 style={{ margin: '0 0 1rem', color: '#0f172a' }}>📋 Editar Plano Analítico</h3>
                 <div className="form-group-hs">
@@ -4350,11 +4394,10 @@ export default function HomeSchoolSalaVirtual() {
             )}
 
             {/* Modal Editar Plano Curricular */}
-            {modalType === 'editPlanoCurricular' && (
+            {modalType === 'editPlanoCurricular' && canEdit && (
               <form onSubmit={(e) => {
                 e.preventDefault();
-                const updated = { ...conteudo, planoCurricular: formData };
-                handleSaveConteudo(updated, 'Plano Curricular atualizado com sucesso!');
+                handlePersistSingletonSection('planoCurricular', formData, 'Plano Curricular atualizado com sucesso!');
               }}>
                 <h3 style={{ margin: '0 0 1rem', color: '#0f172a' }}>📜 Editar Plano Curricular</h3>
                 <div className="form-group-hs">
@@ -4452,11 +4495,10 @@ export default function HomeSchoolSalaVirtual() {
             )}
 
             {/* Modal Editar Laboratório Digital */}
-            {modalType === 'editLab' && (
+            {modalType === 'editLab' && canEdit && (
               <form onSubmit={(e) => {
                 e.preventDefault();
-                const updated = { ...conteudo, laboratorioDigital: formData };
-                handleSaveConteudo(updated, 'Laboratório Digital atualizado com sucesso!');
+                handlePersistSingletonSection('laboratorioDigital', formData, 'Recursos Digitais atualizados com sucesso!');
               }}>
                 <h3 style={{ margin: '0 0 1rem', color: '#0f172a' }}>🔬 Configurar Laboratório Digital</h3>
                 <div className="form-group-hs">
@@ -4872,6 +4914,36 @@ export default function HomeSchoolSalaVirtual() {
             )}
           </div>
         </div>
+      )}
+
+      {/* MODAIS UNIFICADOS RBAC (CRIAR / EDITAR / VISUALIZAR / CONFIRMAR ELIMINAÇÃO) */}
+      {rbacRecordModal && (
+        <ClassroomRecordFormModal
+          mode={rbacRecordModal.mode}
+          sectionConfig={CLASSROOM_SECTION_CONFIG[rbacRecordModal.sectionKey]}
+          initialData={rbacRecordModal.item}
+          sala={sala}
+          submitting={rbacSubmitting}
+          onSubmit={handleSubmitRbacRecord}
+          onClose={() => setRbacRecordModal(null)}
+        />
+      )}
+
+      {rbacDetailModal && (
+        <ClassroomRecordDetailModal
+          item={rbacDetailModal.item}
+          sectionLabel={rbacDetailModal.sectionLabel}
+          onClose={() => setRbacDetailModal(null)}
+        />
+      )}
+
+      {rbacDeleteModal && (
+        <ClassroomConfirmDeleteModal
+          item={rbacDeleteModal.item}
+          deleting={rbacSubmitting}
+          onConfirm={handleConfirmRbacDelete}
+          onClose={() => setRbacDeleteModal(null)}
+        />
       )}
     </>
   );

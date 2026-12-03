@@ -91,12 +91,13 @@ export function AuthProvider({ children }) {
     )
   );
   const isDocente = !!user && userTipo === 'docente';
+  const isCoordenador = !!user && userTipo === 'coordenador';
   const isSecretaria = !!user && (userTipo === 'secretaria' || userTipo === 'apoio');
-  const isEstudante = !user || (!isAdmin && !isDocente && !isSecretaria);
+  const isEstudante = !user || (!isAdmin && !isCoordenador && !isDocente && !isSecretaria);
 
   // Role permissions for modules
-  const canAdd = isDocente || isAdmin;
-  const canEdit = isDocente || isAdmin;
+  const canAdd = isDocente || isCoordenador || isAdmin;
+  const canEdit = isCoordenador || isAdmin || isDocente;
   const canDelete = isAdmin;
 
   return (
@@ -110,6 +111,7 @@ export function AuthProvider({ children }) {
         updateCurrentUser,
         isAuthenticated,
         isAdmin,
+        isCoordenador,
         isDocente,
         isSecretaria,
         isEstudante,

@@ -752,6 +752,7 @@ export default function UsersList() {
                   <option value="">Todos os Tipos</option>
                   <option value="estudante">Estudante</option>
                   <option value="docente">Docente</option>
+                  <option value="coordenador">Coordenador</option>
                   <option value="admin">Administrador</option>
                   <option value="secretaria">Secretaria / Apoio</option>
                 </select>
@@ -1080,6 +1081,7 @@ export default function UsersList() {
                     >
                       <option value="estudante">Estudante</option>
                       <option value="docente">Docente</option>
+                      <option value="coordenador">Coordenador</option>
                       <option value="admin">Administrador</option>
                       <option value="secretaria">Secretaria / Apoio</option>
                     </select>
@@ -1290,6 +1292,7 @@ export default function UsersList() {
                       >
                         <option value="estudante">Estudante</option>
                         <option value="docente">Docente</option>
+                        <option value="coordenador">Coordenador</option>
                         <option value="admin">Administrador</option>
                         <option value="secretaria">Secretaria / Apoio</option>
                       </select>
