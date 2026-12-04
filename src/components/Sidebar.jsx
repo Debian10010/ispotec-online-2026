@@ -46,7 +46,12 @@ export default function Sidebar({
             src={institution.logo}
             alt={institution.shortName}
             className="sidebar-brand-logo"
-            style={{ borderRadius: isIfoptec ? '50%' : '8px' }}
+            style={{
+              borderRadius: isIfoptec ? '50%' : '8px',
+              backgroundColor: '#ffffff',
+              padding: '3px',
+              objectFit: 'contain'
+            }}
           />
           <div className="sidebar-brand-info">
             <span className="sidebar-brand-title">{institution.shortName}</span>
