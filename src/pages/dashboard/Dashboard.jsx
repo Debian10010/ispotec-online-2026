@@ -17,7 +17,6 @@ export default function Dashboard() {
     totalGrupos: 0,
     totalPosts: 0
   });
-  const [myGroupsCount, setMyGroupsCount] = useState(0);
   const [myGroupsList, setMyGroupsList] = useState([]);
   const [studentContext, setStudentContext] = useState({
     activeModules: [],
@@ -35,15 +34,20 @@ export default function Dashboard() {
     async function loadDashboardData() {
       try {
         setLoading(true);
-        const [totalPosts, groups, recentFeed] = await Promise.all([
-          postService.getTotalPostsCount(),
-          groupService.getAllGroups(),
-          postService.getGlobalFeed(4, 0)
-        ]);
+        const recentFeed = await postService.getGlobalFeed(4, 0);
 
         let userCounts = { aprovados: 0, pendentes: 0 };
+        let totalPosts = 0;
+        let groups = [];
         if (isAdmin) {
-          userCounts = await userService.getCounts();
+          const [postsCount, allGroups, counts] = await Promise.all([
+            postService.getTotalPostsCount(),
+            groupService.getAllGroups(),
+            userService.getCounts(),
+          ]);
+          totalPosts = postsCount || 0;
+          groups = allGroups || [];
+          userCounts = counts || { aprovados: 0, pendentes: 0 };
         }
 
         let myGroups = [];
@@ -59,7 +63,6 @@ export default function Dashboard() {
           totalGrupos: groups.length || 0,
           totalPosts: totalPosts || 0
         });
-        setMyGroupsCount(myGroups.length || 0);
         setMyGroupsList(myGroups || []);
         setRecentPosts(recentFeed || []);
       } catch (err) {
@@ -263,71 +266,43 @@ export default function Dashboard() {
       )}
 
       {/* ========================================================
-          2. KPI CARDS (USING ONLY EXISTING REAL DATA)
+          2. KPI CARDS (ADMIN ONLY)
           ======================================================== */}
-      <div className="kpi-grid">
-        {isAdmin ? (
-          <>
-            <div className="kpi-card kpi-card-blue">
-              <div className="kpi-icon-box">👥</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : stats.usersAprovados}</div>
-                <div className="kpi-label">Utilizadores Aprovados</div>
-              </div>
+      {isAdmin && (
+        <div className="kpi-grid">
+          <div className="kpi-card kpi-card-blue">
+            <div className="kpi-icon-box">👥</div>
+            <div className="kpi-data">
+              <div className="kpi-value">{loading ? '...' : stats.usersAprovados}</div>
+              <div className="kpi-label">Utilizadores Aprovados</div>
             </div>
+          </div>
 
-            <div className="kpi-card kpi-card-orange">
-              <div className="kpi-icon-box">⏳</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : stats.usersPendentes}</div>
-                <div className="kpi-label">Pendentes de Validação</div>
-              </div>
+          <div className="kpi-card kpi-card-orange">
+            <div className="kpi-icon-box">⏳</div>
+            <div className="kpi-data">
+              <div className="kpi-value">{loading ? '...' : stats.usersPendentes}</div>
+              <div className="kpi-label">Pendentes de Validação</div>
             </div>
+          </div>
 
-            <div className="kpi-card kpi-card-green">
-              <div className="kpi-icon-box">📚</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : stats.totalGrupos}</div>
-                <div className="kpi-label">Grupos &amp; Disciplinas</div>
-              </div>
+          <div className="kpi-card kpi-card-green">
+            <div className="kpi-icon-box">📚</div>
+            <div className="kpi-data">
+              <div className="kpi-value">{loading ? '...' : stats.totalGrupos}</div>
+              <div className="kpi-label">Grupos &amp; Disciplinas</div>
             </div>
+          </div>
 
-            <div className="kpi-card kpi-card-purple">
-              <div className="kpi-icon-box">📝</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : stats.totalPosts}</div>
-                <div className="kpi-label">Publicações Académicas</div>
-              </div>
+          <div className="kpi-card kpi-card-purple">
+            <div className="kpi-icon-box">📝</div>
+            <div className="kpi-data">
+              <div className="kpi-value">{loading ? '...' : stats.totalPosts}</div>
+              <div className="kpi-label">Publicações Académicas</div>
             </div>
-          </>
-        ) : (
-          <>
-            <div className="kpi-card kpi-card-blue">
-              <div className="kpi-icon-box">🎓</div>
-              <div className="kpi-data">
-                <div className="kpi-value">4</div>
-                <div className="kpi-label">Módulos Centrais</div>
-              </div>
-            </div>
-
-            <div className="kpi-card kpi-card-green">
-              <div className="kpi-icon-box">📚</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : myGroupsCount}</div>
-                <div className="kpi-label">Minhas Disciplinas</div>
-              </div>
-            </div>
-
-            <div className="kpi-card kpi-card-purple">
-              <div className="kpi-icon-box">📝</div>
-              <div className="kpi-data">
-                <div className="kpi-value">{loading ? '...' : stats.totalPosts}</div>
-                <div className="kpi-label">Publicações na Comunidade</div>
-              </div>
-            </div>
-          </>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================
           2B. A. RESUMO ACADÉMICO + B. RECURSOS DIDÁTICOS + C. E-PORTFÓLIO (ESTUDANTE)
