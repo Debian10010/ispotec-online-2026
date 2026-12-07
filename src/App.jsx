@@ -22,6 +22,7 @@ import IasEstudo from './pages/chatbot/IasEstudo';
 import Profile from './pages/profile/Profile';
 import PortfolioAdd from './pages/profile/PortfolioAdd';
 import ProfileView from './pages/profile/ProfileView';
+import PublicAcademicProfile from './pages/profile/PublicAcademicProfile';
 import UsersDirectory from './pages/users/UsersDirectory';
 import Ensino from './pages/ensino/Ensino';
 import MicroCredenciais from './pages/ensino/MicroCredenciais';
@@ -48,6 +49,7 @@ export default function App() {
 
         {/* Candidaturas & Pré-Inscrição 2027 */}
         <Route path="/pre-inscricao" element={<PreInscricao2027 />} />
+        <Route path="/perfil-academico/:token" element={<PublicAcademicProfile />} />
         <Route path="/pre-inscricao.php" element={<PreInscricao2027 />} />
         <Route path="/inscricao-2027" element={<PreInscricao2027 />} />
         <Route path="/consultar-candidatura" element={<ConsultarCandidatura />} />

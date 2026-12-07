@@ -5,7 +5,7 @@ import { useInstitution } from '../../context/InstitutionContext';
 import { homeSchoolService } from '../../services/homeschoolService';
 import { planoSessaoService } from '../../services/planoSessaoService';
 import { tutoriaService } from '../../services/tutoriaService';
-import { portfolioService } from '../../services/portfolioService';
+import StudentEPortfolioPanel from '../../components/StudentEPortfolioPanel';
 import { chatService } from '../../services/chatService';
 import { userService } from '../../services/userService';
 import { getFileUrl as resolveFileUrl } from '../../services/api';
@@ -273,282 +273,26 @@ function PresencasSection({ sala, user, isAdmin, isDocente }) {
    E-PORTFÓLIO SECTION (RF - E-Portfólio com categorias, competências e anexos)
    ──────────────────────────────────────────────────────────────────────────── */
 function EPortfolioSection({ sala, user }) {
-  const [items, setItems] = useState([]);
-  const [categoriaSel, setCategoriaSel] = useState('todas');
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [novoItem, setNovoItem] = useState({
-    titulo: '',
-    categoria: 'trabalhos',
-    descricao: '',
-    competencias: ''
-  });
-  const [ficheiro, setFicheiro] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
-  const [loading, setLoading] = useState(true);
-
-  const userId = user?.id || user?._id;
-  const isEstudante = user && user.tipo === 'estudante';
-
-  const CATEGORIAS = [
-    { key: 'todas', label: 'Todas as Categorias', icon: '📂' },
-    { key: 'apresentacao', label: 'Apresentação Pessoal', icon: '👤' },
-    { key: 'competencias', label: 'Competências & Habilidades', icon: '🎯' },
-    { key: 'trabalhos', label: 'Trabalhos Académicos', icon: '📝' },
-    { key: 'projectos', label: 'Projectos de Investigação', icon: '🔬' },
-    { key: 'certificados', label: 'Certificados & Qualificações', icon: '🏆' },
-    { key: 'microcredenciais', label: 'Microcredenciais', icon: '🎖️' },
-    { key: 'documentos', label: 'Documentos e Relatórios', icon: '📄' },
-    { key: 'imagens', label: 'Imagens e Registos Práticos', icon: '📸' },
-    { key: 'outros', label: 'Outros Elementos', icon: '💡' }
-  ];
-
-  const carregarItems = async () => {
-    if (!userId) return;
-    setLoading(true);
-    try {
-      const data = await portfolioService.getByUserId(userId);
-      setItems(data || []);
-    } catch (err) {
-      console.warn('Erro ao carregar portfólio:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    carregarItems();
-  }, [userId]);
-
-  const handleAddItem = async (e) => {
-    e.preventDefault();
-    if (!novoItem.titulo.trim()) return;
-    setSubmitting(true);
-    try {
-      await portfolioService.addItem({
-        titulo: novoItem.titulo,
-        descricao: novoItem.descricao + (novoItem.competencias ? `\n\n🎯 Competências: ${novoItem.competencias}` : ''),
-        categoria: novoItem.categoria,
-        ficheiro
-      });
-      setShowAddModal(false);
-      setNovoItem({ titulo: '', categoria: 'trabalhos', descricao: '', competencias: '' });
-      setFicheiro(null);
-      await carregarItems();
-    } catch (err) {
-      alert('Erro ao adicionar item ao portfólio: ' + err.message);
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleDelete = async (id) => {
-    if (!window.confirm('Tem a certeza que deseja eliminar este item do seu E-Portfólio?')) return;
-    try {
-      await portfolioService.deleteItem(id);
-      await carregarItems();
-    } catch (err) {
-      alert('Erro ao eliminar item: ' + err.message);
-    }
-  };
-
-  const itemsFiltrados = items.filter(it => {
-    if (categoriaSel === 'todas') return true;
-    return (it.categoria || '').toLowerCase() === categoriaSel.toLowerCase();
-  });
+  const salaModuleList = sala
+    ? [
+        {
+          key: sala.id || sala._id || sala.modulo || sala.disciplina || 'sala',
+          salaId: sala.id || sala._id || null,
+          nome: sala.modulo || sala.disciplina || sala.nome || '',
+          ano: sala.ano || '',
+          semestre: sala.semestre || '',
+        },
+      ]
+    : [];
 
   return (
-    <div>
-      <div className="content-header-bar">
-        <div>
-          <h2 className="content-header-title">
-            <span>📁</span> E-Portfólio Digital do Estudante
-          </h2>
-          <p style={{ margin: '0.2rem 0 0', color: '#64748b', fontSize: '0.85rem' }}>
-            Repositório individual de competências, trabalhos académicos, projectos, certificados e microcredenciais.
-          </p>
-        </div>
-        <div style={{ display: 'flex', gap: '0.5rem' }}>
-          {isEstudante && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setShowAddModal(true)}
-              style={{ fontSize: '0.85rem', padding: '0.45rem 0.95rem' }}
-            >
-              ➕ Adicionar Item ao Portfólio
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Banner Explicativo */}
-      <div className="plan-section-block" style={{ marginBottom: '1.25rem' }}>
-        <h4>🎯 Espaço Pessoal de Construção de Competências</h4>
-        <p>
-          O seu <strong>E-Portfólio</strong> acompanha todo o seu percurso académico no ISPOTEC. Cada estudante tem autonomia para organizar a sua apresentação, registar certificados, anexar relatórios práticos e demonstrar as competências adquiridas.
-        </p>
-      </div>
-
-      {/* Categorias Pills */}
-      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '1.25rem' }}>
-        {CATEGORIAS.map(cat => (
-          <button
-            key={cat.key}
-            type="button"
-            onClick={() => setCategoriaSel(cat.key)}
-            style={{
-              padding: '0.45rem 0.85rem',
-              borderRadius: '20px',
-              border: '1px solid',
-              borderColor: categoriaSel === cat.key ? '#4338ca' : '#e2e8f0',
-              background: categoriaSel === cat.key ? '#4338ca' : '#fff',
-              color: categoriaSel === cat.key ? '#fff' : '#334155',
-              fontSize: '0.82rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-              transition: 'all 0.15s'
-            }}
-          >
-            <span>{cat.icon}</span> {cat.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Grid de Itens do Portfólio */}
-      {loading ? (
-        <div style={{ padding: '3rem', textAlign: 'center', color: '#64748b' }}>⏳ A carregar itens do E-Portfólio...</div>
-      ) : itemsFiltrados.length === 0 ? (
-        <div className="ava-empty" style={{ margin: '1rem 0' }}>
-          <div className="ava-empty-icon">📁</div>
-          <h3 style={{ color: '#1e293b' }}>Nenhum item registado nesta categoria</h3>
-          <p>
-            {isEstudante ? 'Clique no botão acima para adicionar o seu primeiro trabalho, certificado ou competência.' : 'O estudante ainda não adicionou registos a esta categoria.'}
-          </p>
-        </div>
-      ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-          {itemsFiltrados.map(item => (
-            <div
-              key={item._id || item.id}
-              style={{
-                background: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px',
-                padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
-                boxShadow: '0 2px 4px rgba(0,0,0,0.03)'
-              }}
-            >
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                  <span className="ava-badge badge-blue">
-                    {CATEGORIAS.find(c => c.key === item.categoria)?.icon || '📌'} {item.categoria ? item.categoria.toUpperCase() : 'GERAL'}
-                  </span>
-                  {isEstudante && (
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(item._id || item.id)}
-                      style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', fontSize: '0.9rem' }}
-                      title="Eliminar este item"
-                    >
-                      🗑️
-                    </button>
-                  )}
-                </div>
-
-                <h4 style={{ margin: '0 0 0.4rem', fontSize: '1rem', color: '#0f172a' }}>{item.titulo}</h4>
-                <p style={{ margin: '0 0 0.75rem', fontSize: '0.86rem', color: '#475569', lineHeight: 1.5, whiteSpace: 'pre-line' }}>
-                  {item.descricao}
-                </p>
-              </div>
-
-              {item.ficheiro && (
-                <div style={{ borderTop: '1px solid #f1f5f9', paddingTop: '0.75rem', marginTop: '0.5rem' }}>
-                  <a
-                    href={item.ficheiro}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ fontSize: '0.82rem', color: '#4338ca', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
-                  >
-                    📎 Ver Ficheiro / Anexo ↗
-                  </a>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Modal Adicionar Item ao Portfólio */}
-      {showAddModal && (
-        <div className="ava-modal-bg" onClick={() => setShowAddModal(false)}>
-          <div className="ava-modal" onClick={e => e.stopPropagation()}>
-            <h3>➕ Adicionar Novo Item ao E-Portfólio</h3>
-            <form onSubmit={handleAddItem}>
-              <div className="ava-form-full">
-                <label className="ava-label">Título do Item / Trabalho *</label>
-                <input
-                  type="text"
-                  required
-                  className="ava-input"
-                  placeholder="Ex: Projecto Integrador de Saúde Oral..."
-                  value={novoItem.titulo}
-                  onChange={e => setNovoItem({ ...novoItem, titulo: e.target.value })}
-                />
-              </div>
-
-              <div className="ava-form-full">
-                <label className="ava-label">Categoria *</label>
-                <select
-                  className="ava-input"
-                  value={novoItem.categoria}
-                  onChange={e => setNovoItem({ ...novoItem, categoria: e.target.value })}
-                >
-                  {CATEGORIAS.filter(c => c.key !== 'todas').map(c => (
-                    <option key={c.key} value={c.key}>{c.icon} {c.label}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="ava-form-full">
-                <label className="ava-label">Descrição / Apresentação</label>
-                <textarea
-                  rows="3"
-                  className="ava-textarea"
-                  placeholder="Descreva o trabalho, projecto, contexto ou objectivos alcançados..."
-                  value={novoItem.descricao}
-                  onChange={e => setNovoItem({ ...novoItem, descricao: e.target.value })}
-                />
-              </div>
-
-              <div className="ava-form-full">
-                <label className="ava-label">Competências Desenvolvidas</label>
-                <input
-                  type="text"
-                  className="ava-input"
-                  placeholder="Ex: Análise clínica, trabalho em equipa, diagnóstico digital..."
-                  value={novoItem.competencias}
-                  onChange={e => setNovoItem({ ...novoItem, competencias: e.target.value })}
-                />
-              </div>
-
-              <div className="ava-form-full">
-                <label className="ava-label">Anexar Ficheiro (PDF, Imagem, Documento)</label>
-                <input
-                  type="file"
-                  className="ava-input"
-                  onChange={e => setFicheiro(e.target.files?.[0] || null)}
-                />
-              </div>
-
-              <div className="ava-modal-footer">
-                <button type="button" className="btn-ava-cancel" onClick={() => setShowAddModal(false)}>Cancelar</button>
-                <button type="submit" className="btn-ava-primary" disabled={submitting}>
-                  {submitting ? 'A guardar...' : 'Salvar no E-Portfólio'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-    </div>
+    <StudentEPortfolioPanel
+      user={user}
+      enrolledModules={salaModuleList}
+      activeSemesterLabel={sala?.semestre || ''}
+      activeYearLabel={sala?.ano || ''}
+      compactHeader
+    />
   );
 }
 

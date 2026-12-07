@@ -6,6 +6,7 @@ import { userService } from '../../services/userService';
 import { groupService } from '../../services/groupService';
 import { postService } from '../../services/postService';
 import StudentMenuPanel from '../../components/StudentMenuPanel';
+import StudentEPortfolioPanel from '../../components/StudentEPortfolioPanel';
 
 export default function Dashboard() {
   const { user, isAdmin, isEstudante } = useAuth();
@@ -18,6 +19,15 @@ export default function Dashboard() {
   });
   const [myGroupsCount, setMyGroupsCount] = useState(0);
   const [myGroupsList, setMyGroupsList] = useState([]);
+  const [studentContext, setStudentContext] = useState({
+    activeModules: [],
+    primarySalaId: null,
+    primaryModuleName: '',
+    activeSemesterLabel: '',
+    activeYearLabel: '',
+    hasActiveEnrollment: false,
+  });
+  const [selectedResourceSalaId, setSelectedResourceSalaId] = useState('');
   const [recentPosts, setRecentPosts] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -320,19 +330,280 @@ export default function Dashboard() {
       </div>
 
       {/* ========================================================
-          2B. MENU DO ESTUDANTE (EXCLUSIVO PARA ESTUDANTES)
+          2B. A. RESUMO ACADÉMICO + B. RECURSOS DIDÁTICOS + C. E-PORTFÓLIO (ESTUDANTE)
           ======================================================== */}
-      {Boolean(user && isEstudante) && (
-        <StudentMenuPanel
-          user={user}
-          myGroups={myGroupsList}
-          loadingGroups={loading}
-        />
-      )}
+      {Boolean(user && isEstudante) && (() => {
+        const salasComId = (studentContext.activeModules || []).filter((m) => m.salaId);
+        const effectiveSalaId =
+          (selectedResourceSalaId && salasComId.some((m) => String(m.salaId) === String(selectedResourceSalaId))
+            ? selectedResourceSalaId
+            : studentContext.primarySalaId) || null;
+        const selectedModObj = salasComId.find((m) => String(m.salaId) === String(effectiveSalaId)) || null;
+
+        const recursosDidaticosCards = [
+          {
+            key: 'laboratorios-digitais',
+            title: 'Laboratórios Digitais',
+            subtitle: 'Laboratório Virtual, simulações e práticas técnicas',
+            icon: '🧪',
+            accent: '#0284c7',
+            bg: '#f0f9ff',
+            badge: 'Simulação & Prática',
+            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=recursos-digitais` : '/laboratorio-virtual',
+            extraTo: effectiveSalaId ? '/laboratorio-virtual' : null,
+            extraLabel: 'Abrir Lab. Geral →',
+          },
+          {
+            key: 'video-aulas',
+            title: 'Vídeo Aulas',
+            subtitle: 'Links virtuais de aulas gravadas e sessões lectivas',
+            icon: '🎬',
+            accent: '#dc2626',
+            bg: '#fef2f2',
+            badge: 'Links Virtuais',
+            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=links-virtuais` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+          },
+          {
+            key: 'recursos-virtuais',
+            title: 'Recursos Virtuais',
+            subtitle: 'Recursos digitais, manuais interactivos e guias',
+            icon: '💻',
+            accent: '#7c3aed',
+            bg: '#f5f3ff',
+            badge: 'Biblioteca Digital',
+            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=recursos-digitais` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+          },
+          {
+            key: 'micro-credenciais',
+            title: 'Micro Credenciais',
+            subtitle: 'Certificações modulares e badges académicos',
+            icon: '🏅',
+            accent: '#d97706',
+            bg: '#fffbeb',
+            badge: 'Certificação Modular',
+            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=microcredenciais` : '/ensino/micro-credenciais',
+          },
+          {
+            key: 'sala-virtual',
+            title: 'Sala Virtual',
+            subtitle: 'Videoconferência em tempo real e sala do módulo',
+            icon: '🎓',
+            accent: '#059669',
+            bg: '#ecfdf5',
+            badge: 'Videoconferência',
+            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=videoconferencia` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+          },
+          {
+            key: 'e-portfolio',
+            title: 'E-Portfólio',
+            subtitle: 'Trabalhos investigativos, extensão e Perfil Académico (CV)',
+            icon: '🗂️',
+            accent: '#0055a4',
+            bg: '#eff6ff',
+            badge: 'Registo Académico',
+            anchor: '#e-portfolio-estudante',
+            extraTo: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=e-portfolio` : null,
+            extraLabel: 'Abrir no AVA →',
+          },
+        ];
+
+        return (
+          <>
+            <StudentMenuPanel
+              user={user}
+              myGroups={myGroupsList}
+              loadingGroups={loading}
+              onAcademicContextChange={setStudentContext}
+            />
+
+            {/* B. RECURSOS DIDÁTICOS (Substitui Módulos Académicos para Estudantes) */}
+            <section
+              id="recursos-didaticos"
+              style={{
+                marginBottom: '2rem',
+                background: '#ffffff',
+                border: '1px solid var(--isp-slate-200)',
+                borderRadius: 'var(--isp-radius-lg)',
+                padding: '1.75rem',
+                boxShadow: 'var(--isp-shadow-sm)',
+                scrollMarginTop: '84px',
+              }}
+              aria-labelledby="recursos-didaticos-heading"
+            >
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'flex-end',
+                  flexWrap: 'wrap',
+                  gap: '1rem',
+                  marginBottom: '1.25rem',
+                  paddingBottom: '1rem',
+                  borderBottom: '1px solid var(--isp-slate-200)',
+                }}
+              >
+                <div>
+                  <span
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.35rem',
+                      fontSize: '0.74rem',
+                      fontWeight: 700,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.06em',
+                      color: '#0055a4',
+                      background: '#eff6ff',
+                      border: '1px solid #bfdbfe',
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '999px',
+                      marginBottom: '0.45rem',
+                    }}
+                  >
+                    🧰 B. Recursos Didáticos · Acesso Centralizado
+                  </span>
+                  <h2
+                    id="recursos-didaticos-heading"
+                    style={{ fontSize: '1.28rem', fontWeight: 800, color: '#0f172a', margin: 0 }}
+                  >
+                    Recursos Didáticos do Estudante
+                  </h2>
+                  <p style={{ fontSize: '0.86rem', color: '#64748b', margin: '0.25rem 0 0' }}>
+                    {selectedModObj
+                      ? `Ligado à sala activa: ${selectedModObj.nome} (${studentContext.activeSemesterLabel || selectedModObj.semestre || 'Semestre Activo'}).`
+                      : 'Acesso rápido aos laboratórios, vídeo aulas, recursos digitais, microcredenciais, sala virtual e E-Portfólio.'}
+                  </p>
+                </div>
+
+                {salasComId.length > 1 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', minWidth: '230px' }}>
+                    <label
+                      htmlFor="recurso-sala-selector"
+                      style={{ fontSize: '0.73rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase' }}
+                    >
+                      Sala / Disciplina de Referência
+                    </label>
+                    <select
+                      id="recurso-sala-selector"
+                      className="form-select"
+                      value={effectiveSalaId || ''}
+                      onChange={(e) => setSelectedResourceSalaId(e.target.value)}
+                      style={{ padding: '0.45rem 0.7rem', fontSize: '0.84rem' }}
+                    >
+                      {salasComId.map((m) => (
+                        <option key={m.key} value={m.salaId}>
+                          {m.nome}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+                  gap: '1rem',
+                }}
+              >
+                {recursosDidaticosCards.map((card) => (
+                  <div
+                    key={card.key}
+                    style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderTop: `3px solid ${card.accent}`,
+                      borderRadius: '12px',
+                      padding: '1.15rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      gap: '0.75rem',
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                        <span
+                          style={{
+                            width: '38px',
+                            height: '38px',
+                            borderRadius: '10px',
+                            background: card.bg,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            fontSize: '1.2rem',
+                          }}
+                        >
+                          {card.icon}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: '0.7rem',
+                            fontWeight: 700,
+                            color: card.accent,
+                            background: card.bg,
+                            padding: '2px 8px',
+                            borderRadius: '999px',
+                          }}
+                        >
+                          {card.badge}
+                        </span>
+                      </div>
+                      <h3 style={{ margin: '0 0 0.3rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                        {card.title}
+                      </h3>
+                      <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
+                        {card.subtitle}
+                      </p>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                      {card.anchor ? (
+                        <a
+                          href={card.anchor}
+                          style={{ fontSize: '0.82rem', fontWeight: 700, color: card.accent, textDecoration: 'none' }}
+                        >
+                          Abrir Secção →
+                        </a>
+                      ) : (
+                        <Link
+                          to={card.to}
+                          style={{ fontSize: '0.82rem', fontWeight: 700, color: card.accent, textDecoration: 'none' }}
+                        >
+                          Aceder →
+                        </Link>
+                      )}
+                      {card.extraTo && (
+                        <Link
+                          to={card.extraTo}
+                          style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textDecoration: 'none' }}
+                        >
+                          {card.extraLabel}
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* C. E-PORTFÓLIO DIGITAL + PERFIL ACADÉMICO (CV) */}
+            <StudentEPortfolioPanel
+              user={user}
+              enrolledModules={studentContext.activeModules}
+              activeSemesterLabel={studentContext.activeSemesterLabel}
+              activeYearLabel={studentContext.activeYearLabel}
+            />
+          </>
+        );
+      })()}
 
       {/* ========================================================
-          3. 4 MAIN ACADEMIC MODULES
+          3. 4 MAIN ACADEMIC MODULES (Oculto para Estudantes; substituído por Recursos Didáticos)
           ======================================================== */}
+      {(!user || !isEstudante) && (
       <div style={{ marginBottom: '2.5rem' }}>
         <div style={{
           display: 'flex',
@@ -522,6 +793,7 @@ export default function Dashboard() {
           )}
         </div>
       </div>
+      )}
 
       {/* ========================================================
           4. RECENT ACTIVITIES / REAL CONTENT & QUICK SHORTCUTS

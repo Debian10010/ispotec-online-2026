@@ -7,6 +7,8 @@ import { CURRICULOS_POR_CURSO, getInformacoesGeraisPadrao, isMestradoCourse, nor
 import { CURSOS_EDITAL_ISPOTEC } from '../pages/ensino/Ensino';
 import { CURSOS_IFOPTEC, CURSOS_IFOPTEC_CATALOGO, homeSchoolService } from '../services/homeschoolService';
 import { OFERTA_FORMATIVA_ISPOTEC_2027 } from '../services/candidaturaService';
+import { planoSessaoService } from '../services/planoSessaoService';
+import { tutoriaService } from '../services/tutoriaService';
 
 const PEDAGOGICAL_RESOURCE_TABS = [
   { key: 'plano-analitico', label: 'Plano Analítico', icon: '📋' },
@@ -68,13 +70,42 @@ function parseLeadingNumber(text = '') {
   return match ? Number(match[0]) : null;
 }
 
-export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = false }) {
+function parseCurricularYearNumber(text = '') {
+  const n = parseLeadingNumber(text);
+  // Ignore calendar years like 2026 when matching 1º..6º Ano
+  return n && n >= 1 && n <= 10 ? n : null;
+}
+
+function matchesActivePeriod(itemAno, itemSemestre, activeAnoNum, activeSemNum) {
+  const mAno = parseCurricularYearNumber(itemAno);
+  const mSem = parseLeadingNumber(itemSemestre);
+
+  if (activeAnoNum !== null && mAno !== null && mAno !== activeAnoNum) {
+    return false;
+  }
+
+  if (activeSemNum !== null && mSem !== null) {
+    if (mSem === activeSemNum) return true;
+    // Map "2º Ano · 1º Semestre" -> "3º Semestre" when curricular structure numbers semesters sequentially (1..4/8)
+    if (activeAnoNum && activeAnoNum >= 2 && activeSemNum <= 2 && mSem === (activeAnoNum - 1) * 2 + activeSemNum) {
+      return true;
+    }
+    return false;
+  }
+
+  return true;
+}
+
+export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = false, onAcademicContextChange }) {
   const { isIfoptec, institution } = useInstitution();
   const [liveUser, setLiveUser] = useState(user);
   const [dbCourse, setDbCourse] = useState(null);
   const [dbUCs, setDbUCs] = useState([]);
   const [allSalas, setAllSalas] = useState([]);
   const [eventosDb, setEventosDb] = useState([]);
+  const [livroSumarios, setLivroSumarios] = useState(null);
+  const [desempenhoData, setDesempenhoData] = useState(null);
+  const [salaContentsById, setSalaContentsById] = useState({});
   const [loadingAcademic, setLoadingAcademic] = useState(true);
   const [selectedYearIdx, setSelectedYearIdx] = useState(0);
   const [showAllCompetencies, setShowAllCompetencies] = useState(false);
@@ -96,12 +127,15 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           setLiveUser(freshUser);
         }
 
+        const uid = current?.id || current?._id;
         const effectiveCourse = current?.curso || current?.cursos_associados?.[0] || '';
-        const [cursosDb, ucsDb, salasData, eventosData] = await Promise.all([
+        const [cursosDb, ucsDb, salasData, eventosData, sumariosRes, desempenhoRes] = await Promise.all([
           effectiveCourse ? ensinoService.getCursos().catch(() => []) : Promise.resolve([]),
           effectiveCourse ? ensinoService.getUnidadesCurriculares(effectiveCourse).catch(() => []) : Promise.resolve([]),
           homeSchoolService.getSalas().catch(() => []),
           ensinoService.getEventos().catch(() => []),
+          effectiveCourse ? planoSessaoService.getLivroSumarios({ curso: effectiveCourse }).catch(() => null) : Promise.resolve(null),
+          uid ? tutoriaService.getDesempenhoEstudante(uid).catch(() => null) : Promise.resolve(null),
         ]);
         if (!active) return;
 
@@ -109,6 +143,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         setDbUCs(Array.isArray(ucsDb) ? ucsDb : []);
         setAllSalas(Array.isArray(salasData) ? salasData : []);
         setEventosDb(Array.isArray(eventosData) ? eventosData : []);
+        setLivroSumarios(sumariosRes || null);
+        setDesempenhoData(desempenhoRes || null);
       } catch {
         // Fallback silently to existing session data
       } finally {
@@ -301,8 +337,11 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
   const activeYearData = curriculumYears[selectedYearIdx] || curriculumYears[0] || null;
   const visibleCompetencies = showAllCompetencies ? competenciasLista : competenciasLista.slice(0, 4);
 
-  // Build deduplicated list of modules strictly where the student is genuinely enrolled
-  const enrolledModules = useMemo(() => {
+  const activeAnoNum = useMemo(() => parseCurricularYearNumber(student?.ano_curricular), [student?.ano_curricular]);
+  const activeSemNum = useMemo(() => parseLeadingNumber(student?.semestre_curricular), [student?.semestre_curricular]);
+
+  // Build deduplicated list of all modules where the student is genuinely enrolled
+  const allEnrolledModules = useMemo(() => {
     const uid = String(student?.id || student?._id || '').trim();
     const isSalaOfIfoptec = (s) => {
       const inst = String(s?.instituicao_id || '').toLowerCase().trim();
@@ -346,8 +385,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         salaId: matchedSala ? (matchedSala.id || matchedSala._id) : null,
         nome: g.modulo || g.disciplina || g.nome,
         codigo: matchedSala?.codigo || g.codigo || '',
-        ano: matchedSala?.ano || student?.ano_curricular || '1º Ano',
-        semestre: matchedSala?.semestre || student?.semestre_curricular || '1º Semestre',
+        ano: matchedSala?.ano || g.ano || student?.ano_curricular || '',
+        semestre: matchedSala?.semestre || g.semestre || student?.semestre_curricular || '',
         docente: matchedSala?.docente || g.docente || '',
         estado: matchedSala?.estado || 'Inscrito',
       });
@@ -365,8 +404,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           existing.salaId = existing.salaId || s.id || s._id;
           existing.codigo = existing.codigo || s.codigo || '';
           existing.docente = existing.docente || s.docente || '';
-          existing.ano = existing.ano || s.ano || '';
-          existing.semestre = existing.semestre || s.semestre || '';
+          existing.ano = s.ano || existing.ano || '';
+          existing.semestre = s.semestre || existing.semestre || '';
         } else {
           byKey.set(normKey, {
             key: normKey,
@@ -374,8 +413,8 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             salaId: s.id || s._id,
             nome: label,
             codigo: s.codigo || '',
-            ano: s.ano || student?.ano_curricular || '2026',
-            semestre: s.semestre || student?.semestre_curricular || '1º Semestre',
+            ano: s.ano || student?.ano_curricular || '',
+            semestre: s.semestre || student?.semestre_curricular || '',
             docente: s.docente || '',
             estado: s.estado || 'Ativo',
           });
@@ -386,18 +425,198 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     return Array.from(byKey.values());
   }, [myGroups, allSalas, student?.id, student?._id, student?.ano_curricular, student?.semestre_curricular, isIfoptec]);
 
-  // Real events filtered to institution (no fake entries)
+  // Filter strictly to the student's active enrolled semester so other semesters are never mixed
+  const enrolledModules = useMemo(() => {
+    if (activeSemNum === null && activeAnoNum === null) {
+      return allEnrolledModules;
+    }
+    return allEnrolledModules.filter((mod) =>
+      matchesActivePeriod(mod.ano, mod.semestre, activeAnoNum, activeSemNum)
+    );
+  }, [allEnrolledModules, activeAnoNum, activeSemNum]);
+
+  const hasActiveEnrollment = Boolean(
+    enrolledModules.length > 0 || (cursoInscrito && (activeSemNum !== null || activeAnoNum !== null))
+  );
+
+  // Active semester curriculum slices only (do not expose modules from non-enrolled semesters)
+  const activeSemesterCurriculum = useMemo(() => {
+    if (!cursoInscrito || curriculumYears.length === 0) return [];
+    if (activeSemNum === null && activeAnoNum === null) return [];
+
+    const matched = [];
+    curriculumYears.forEach((anoObj) => {
+      const anoNum = parseCurricularYearNumber(anoObj.ano || anoObj.titulo);
+      if (activeAnoNum !== null && anoNum !== null && anoNum !== activeAnoNum) return;
+
+      const sems = (anoObj.semestres || []).filter((sem) =>
+        matchesActivePeriod(anoObj.ano || anoObj.titulo, sem.semestre || sem.titulo, activeAnoNum, activeSemNum)
+      );
+
+      if (sems.length > 0) {
+        matched.push({
+          ...anoObj,
+          semestres: sems,
+        });
+      }
+    });
+    return matched;
+  }, [cursoInscrito, curriculumYears, activeAnoNum, activeSemNum]);
+
+  // Fetch real classroom contents only for active-semester enrolled modules
+  useEffect(() => {
+    let active = true;
+    const salaIds = Array.from(new Set(enrolledModules.map((m) => m.salaId).filter(Boolean)));
+    if (salaIds.length === 0) {
+      setSalaContentsById({});
+      return () => {
+        active = false;
+      };
+    }
+
+    Promise.all(
+      salaIds.map(async (sid) => {
+        const res = await homeSchoolService.getSalaConteudos(sid).catch(() => null);
+        return [sid, res?.conteudo || homeSchoolService.getSalaConteudo(sid)];
+      })
+    ).then((entries) => {
+      if (!active) return;
+      const map = {};
+      entries.forEach(([sid, conteudo]) => {
+        if (conteudo) map[sid] = conteudo;
+      });
+      setSalaContentsById(map);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [enrolledModules]);
+
+  // Propagate active semester context cleanly to Dashboard parent (Recursos Didáticos & E-Portfólio)
+  useEffect(() => {
+    if (typeof onAcademicContextChange !== 'function') return;
+    const primarySala = enrolledModules.find((m) => m.salaId) || null;
+    onAcademicContextChange({
+      activeModules: enrolledModules,
+      primarySalaId: primarySala?.salaId || null,
+      primaryModuleName: primarySala?.nome || '',
+      activeSemesterLabel: student?.semestre_curricular || primarySala?.semestre || '',
+      activeYearLabel: student?.ano_curricular || primarySala?.ano || '',
+      hasActiveEnrollment,
+      salaContentsById,
+    });
+  }, [
+    onAcademicContextChange,
+    enrolledModules,
+    student?.semestre_curricular,
+    student?.ano_curricular,
+    hasActiveEnrollment,
+    salaContentsById,
+  ]);
+
+  // Real active-semester metrics (docentes, sumários, materiais, avaliações, notas)
+  const activeSemesterSummary = useMemo(() => {
+    const docentes = Array.from(
+      new Set(
+        enrolledModules
+          .map((m) => String(m.docente || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    const moduleNameNorms = enrolledModules.map((m) => normalizeCourseName(m.nome)).filter(Boolean);
+    const matchesEnrolledModuleName = (candidateName = '') => {
+      const cNorm = normalizeCourseName(candidateName);
+      if (!cNorm || moduleNameNorms.length === 0) return false;
+      return moduleNameNorms.some((m) => m === cNorm || m.includes(cNorm) || cNorm.includes(m));
+    };
+
+    let materiaisCount = 0;
+    let avaliacoesCount = 0;
+    let examesCount = 0;
+
+    enrolledModules.forEach((mod) => {
+      if (!mod.salaId) return;
+      const content = salaContentsById[mod.salaId] || homeSchoolService.getSalaConteudo(mod.salaId);
+      if (!content) return;
+      materiaisCount +=
+        (Array.isArray(content.manuais) ? content.manuais.length : 0) +
+        (Array.isArray(content.guiasEstudo) ? content.guiasEstudo.length : 0) +
+        (Array.isArray(content.planosAnaliticosItens) ? content.planosAnaliticosItens.length : 0) +
+        (Array.isArray(content.recursosDigitais) ? content.recursosDigitais.length : 0);
+      avaliacoesCount +=
+        (Array.isArray(content.avaliacoes) ? content.avaliacoes.length : 0) +
+        (Array.isArray(content.calendarioAvaliacoes) ? content.calendarioAvaliacoes.length : 0);
+      examesCount += Array.isArray(content.exames) ? content.exames.length : 0;
+    });
+
+    const sumariosSessoes = Array.isArray(livroSumarios?.sessoes)
+      ? livroSumarios.sessoes.filter((s) => {
+          const discOk = matchesEnrolledModuleName(s.disciplina || s.modulo || '');
+          const periodOk = matchesActivePeriod(s.ano, s.semestre, activeAnoNum, activeSemNum);
+          return discOk && periodOk;
+        })
+      : [];
+    const sumariosRealizados = sumariosSessoes.filter(
+      (s) => s.estado === 'realizada' || Boolean(s.sumario)
+    ).length;
+
+    const rawResultados = Array.isArray(desempenhoData?.resultados)
+      ? desempenhoData.resultados
+      : Array.isArray(desempenhoData?.notas)
+      ? desempenhoData.notas
+      : [];
+    const semesterResultados = rawResultados.filter((r) => {
+      const discOk = moduleNameNorms.length === 0 || matchesEnrolledModuleName(r.disciplina || r.modulo || '');
+      const periodOk = matchesActivePeriod(r.ano, r.semestre, activeAnoNum, activeSemNum);
+      return discOk && periodOk;
+    });
+    const numericGrades = semesterResultados
+      .map((r) => Number(r.nota ?? r.classificacao ?? r.valor))
+      .filter((n) => Number.isFinite(n));
+    const mediaSemestre =
+      numericGrades.length > 0
+        ? (numericGrades.reduce((a, b) => a + b, 0) / numericGrades.length).toFixed(1)
+        : null;
+
+    return {
+      docentes,
+      materiaisCount,
+      avaliacoesCount,
+      examesCount,
+      sumariosTotal: sumariosSessoes.length,
+      sumariosRealizados,
+      notasCount: numericGrades.length,
+      mediaSemestre,
+      hasPublishedProgress: hasRealProgressValue || semesterResultados.length > 0 || sumariosRealizados > 0,
+    };
+  }, [
+    enrolledModules,
+    salaContentsById,
+    livroSumarios,
+    desempenhoData,
+    activeAnoNum,
+    activeSemNum,
+    hasRealProgressValue,
+  ]);
+
+  // Real events filtered to institution & active semester modules (no fake entries)
   const studentEvents = useMemo(() => {
     const fromApi = (eventosDb || []).filter((ev) => {
       const evInst = String(ev?.instituicao_id || '').toLowerCase().trim();
-      if (!evInst) return !isIfoptec; // backend ensino events are ISPOTEC unless tagged
-      return isIfoptec ? evInst === 'ifoptec' : evInst === 'ispotec';
+      const instOk = !evInst ? !isIfoptec : isIfoptec ? evInst === 'ifoptec' : evInst === 'ispotec';
+      if (!instOk) return false;
+      if (activeSemNum !== null && ev?.semestre) {
+        return matchesActivePeriod(ev.ano, ev.semestre, activeAnoNum, activeSemNum);
+      }
+      return true;
     });
 
     const fromSalas = [];
     enrolledModules.forEach((mod) => {
       if (!mod.salaId) return;
-      const content = homeSchoolService.getSalaConteudo(mod.salaId);
+      const content = salaContentsById[mod.salaId] || homeSchoolService.getSalaConteudo(mod.salaId);
       if (Array.isArray(content?.calendarioEventos)) {
         content.calendarioEventos.forEach((ev, idx) => {
           fromSalas.push({
@@ -414,9 +633,9 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     });
 
     return [...fromSalas, ...fromApi];
-  }, [eventosDb, enrolledModules, isIfoptec]);
+  }, [eventosDb, enrolledModules, salaContentsById, isIfoptec, activeAnoNum, activeSemNum]);
 
-  // Real scheduled exams strictly for student's enrolled modules, organized into 3 categories
+  // Real scheduled exams strictly for student's active-semester enrolled modules, organized into 3 categories
   const studentExamsByCategory = useMemo(() => {
     const grouped = {
       competencias: [],
@@ -426,7 +645,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
 
     enrolledModules.forEach((mod) => {
       if (!mod.salaId) return;
-      const content = homeSchoolService.getSalaConteudo(mod.salaId);
+      const content = salaContentsById[mod.salaId] || homeSchoolService.getSalaConteudo(mod.salaId);
       if (!Array.isArray(content?.exames)) return;
 
       content.exames.forEach((ex, idx) => {
@@ -449,7 +668,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     });
 
     return grouped;
-  }, [enrolledModules]);
+  }, [enrolledModules, salaContentsById]);
 
   return (
     <section className="student-menu-panel" aria-labelledby="student-menu-heading">
@@ -798,32 +1017,34 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
         }
       `}</style>
 
-      {/* Hierarquia Principal: RECURSOS PEDAGÓGICOS */}
+      {/* Hierarquia Principal: A. RESUMO ACADÉMICO */}
       <div className="student-hierarchy-bar">
         <div>
           <div style={{ fontSize: '0.72rem', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#93c5fd' }}>
-            {institution.shortName}
+            {institution.shortName} · {student?.ano_curricular || 'Ano Activo'} {student?.semestre_curricular ? `· ${student.semestre_curricular}` : ''}
           </div>
           <div style={{ fontSize: '1.1rem', fontWeight: 800, marginTop: '0.1rem' }}>
-            📚 Recursos Pedagógicos
+            📚 A. Resumo Académico do Semestre Activo
           </div>
         </div>
-        <nav className="student-jump-links" aria-label="Secções de Recursos Pedagógicos">
-          <a href="#menu-estudante" className="student-jump-pill">🎓 Menu do Estudante</a>
-          <a href="#meus-modulos" className="student-jump-pill">📚 Os Meus Módulos</a>
-          <a href="#calendario-eventos" className="student-jump-pill">📆 Calendário de Eventos</a>
-          <a href="#calendario-exames" className="student-jump-pill">📝 Calendário de Exames</a>
+        <nav className="student-jump-links" aria-label="Secções do Resumo Académico">
+          <a href="#menu-estudante" className="student-jump-pill">🎓 Resumo do Semestre</a>
+          <a href="#meus-modulos" className="student-jump-pill">📚 Módulos do Semestre</a>
+          <a href="#calendario-eventos" className="student-jump-pill">📆 Eventos</a>
+          <a href="#calendario-exames" className="student-jump-pill">📝 Avaliações &amp; Exames</a>
+          <a href="#recursos-didaticos" className="student-jump-pill">🧰 Recursos Didáticos</a>
+          <a href="#e-portfolio-estudante" className="student-jump-pill">🗂️ E-Portfólio</a>
         </nav>
       </div>
 
       <div id="menu-estudante" className="student-menu-header" style={{ scrollMarginTop: '84px' }}>
         <div>
-          <span className="student-menu-kicker">🎓 Recursos Pedagógicos · 1. Menu do Estudante</span>
+          <span className="student-menu-kicker">🎓 A. Resumo Académico · Personalizado pelo Semestre de Inscrição</span>
           <h2 id="student-menu-heading" className="student-menu-title">
-            Menu do Estudante
+            Resumo Académico ({student?.semestre_curricular || 'Semestre Activo'})
           </h2>
           <p className="student-menu-subtitle">
-            Consulte a sua identificação académica, o resumo do curso inscrito e a sua situação formativa actual.
+            Apresenta exclusivamente as disciplinas, docentes, sumários, materiais, avaliações e progresso do semestre em que está inscrito.
           </p>
         </div>
 
@@ -837,6 +1058,122 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           </Link>
         </div>
       </div>
+
+      {!loadingAcademic && !loadingGroups && !hasActiveEnrollment && (
+        <div
+          style={{
+            background: '#fffbeb',
+            border: '1px solid #fde68a',
+            borderRadius: '12px',
+            padding: '1rem 1.2rem',
+            marginBottom: '1.25rem',
+            color: '#92400e',
+            fontSize: '0.88rem',
+            lineHeight: 1.5,
+          }}
+        >
+          <strong>Sem inscrição semestral activa identificada.</strong> O resumo académico personalizado será apresentado assim que a sua inscrição no semestre actual estiver associada na Secretaria Académica.
+        </div>
+      )}
+
+      {hasActiveEnrollment && (
+        <div
+          className="student-card"
+          style={{
+            marginBottom: '1.25rem',
+            background: 'linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%)',
+            borderColor: '#bfdbfe',
+          }}
+        >
+          <div className="student-card-head">
+            <h3 className="student-card-title">
+              📌 Síntese Exclusiva do {student?.semestre_curricular || 'Semestre Activo'}
+              {student?.ano_curricular ? ` (${student.ano_curricular})` : ''}
+            </h3>
+            <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#1d4ed8', background: '#dbeafe', padding: '3px 10px', borderRadius: '999px' }}>
+              Apenas Período Inscrito
+            </span>
+          </div>
+
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
+              gap: '0.75rem',
+            }}
+          >
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Módulos / Disciplinas</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0f172a' }}>
+                {loadingGroups ? '...' : enrolledModules.length}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                Inscritos neste semestre
+              </div>
+            </div>
+
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Docentes do Semestre</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0f172a' }}>
+                {activeSemesterSummary.docentes.length}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {activeSemesterSummary.docentes.length > 0
+                  ? activeSemesterSummary.docentes.join(', ')
+                  : 'A aguardar atribuição'}
+              </div>
+            </div>
+
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Sumários Registados</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0f172a' }}>
+                {activeSemesterSummary.sumariosTotal > 0
+                  ? `${activeSemesterSummary.sumariosRealizados}/${activeSemesterSummary.sumariosTotal}`
+                  : '0'}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                {activeSemesterSummary.sumariosTotal > 0 ? 'Aulas com sumário' : 'Sem sumários publicados'}
+              </div>
+            </div>
+
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Materiais Disponíveis</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0f172a' }}>
+                {activeSemesterSummary.materiaisCount}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                Manuais, guiões e planos
+              </div>
+            </div>
+
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Avaliações &amp; Exames</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0f172a' }}>
+                {activeSemesterSummary.avaliacoesCount + activeSemesterSummary.examesCount}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                {activeSemesterSummary.avaliacoesCount} avaliações · {activeSemesterSummary.examesCount} exames
+              </div>
+            </div>
+
+            <div className="student-info-item" style={{ background: '#ffffff' }}>
+              <div className="student-info-label">Notas / Progresso</div>
+              <div className="student-info-value" style={{ fontSize: '1.1rem', color: '#0055a4' }}>
+                {activeSemesterSummary.mediaSemestre !== null
+                  ? `${activeSemesterSummary.mediaSemestre} val.`
+                  : hasRealProgressValue
+                  ? `${Math.min(100, Math.max(0, student.progresso_academico))}%`
+                  : '—'}
+              </div>
+              <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '0.15rem' }}>
+                {activeSemesterSummary.notasCount > 0
+                  ? `${activeSemesterSummary.notasCount} classificação(ões) lançada(s)`
+                  : 'Sem notas lançadas neste semestre'}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="student-menu-grid">
         {/* 3.1. IDENTIFICAÇÃO ACADÉMICA */}
@@ -931,9 +1268,9 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             </div>
 
             <div className="student-info-item">
-              <div className="student-info-label">Disciplinas em Curso</div>
+              <div className="student-info-label">Disciplinas no Semestre Activo</div>
               <div className="student-info-value">
-                {loadingGroups ? 'A carregar...' : `${myGroups.length} inscrita(s)`}
+                {loadingGroups ? 'A carregar...' : `${enrolledModules.length} inscrita(s)`}
               </div>
             </div>
 
@@ -947,24 +1284,24 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             </div>
           </div>
 
-          {/* Disciplinas em curso reais */}
+          {/* Disciplinas do semestre activo apenas */}
           <div className="student-progress-box">
-            <div className="student-info-label">Disciplinas Actualmente Inscritas</div>
+            <div className="student-info-label">Disciplinas Inscritas no Semestre Activo</div>
             {loadingGroups ? (
               <div style={{ fontSize: '0.82rem', color: '#64748b' }}>A carregar disciplinas...</div>
-            ) : myGroups.length === 0 ? (
+            ) : enrolledModules.length === 0 ? (
               <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
-                Ainda não está inscrito em disciplinas ou grupos de estudo.
+                Ainda não está inscrito em disciplinas para o {student?.semestre_curricular || 'semestre actual'}.
               </div>
             ) : (
               <div className="student-status-pills">
-                {myGroups.slice(0, 6).map((g) => (
+                {enrolledModules.slice(0, 6).map((mod) => (
                   <Link
-                    key={g.id || g._id}
-                    to={`/dashboard/group-view?id=${g.id || g._id}`}
+                    key={mod.key}
+                    to={mod.salaId ? `/homeschool/sala/${mod.salaId}` : mod.groupId ? `/dashboard/group-view?id=${mod.groupId}` : '/homeschool'}
                     className="student-course-pill"
                   >
-                    📘 {g.disciplina || g.nome}
+                    📘 {mod.nome}
                   </Link>
                 ))}
               </div>
@@ -1074,10 +1411,10 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           )}
         </div>
 
-        {/* 3.3. SUMÁRIO DO CURSO */}
+        {/* 3.3. SUMÁRIO DO CURSO (Exclusivamente Semestre Inscrito) */}
         <div className="student-card">
           <div className="student-card-head">
-            <h3 className="student-card-title">📋 Sumário do Curso &amp; Estrutura Curricular</h3>
+            <h3 className="student-card-title">📋 Estrutura do Semestre Inscrito</h3>
             <Link to={isIfoptec ? '/ifoptec/homeschool' : '/homeschool'} style={{ fontSize: '0.78rem', fontWeight: 600, color: '#0055a4', textDecoration: 'none' }}>
               Abrir AVA →
             </Link>
@@ -1089,10 +1426,9 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
               <div className="student-info-value">{duracaoCurso}</div>
             </div>
             <div className="student-info-item">
-              <div className="student-info-label">Anos Académicos / UCs</div>
+              <div className="student-info-label">Período Activo Inscrito</div>
               <div className="student-info-value">
-                {totalAnosAcademicos ? `${totalAnosAcademicos} anos` : 'Não especificado'}
-                {totalDisciplinasCurriculares > 0 ? ` · ${totalDisciplinasCurriculares} unidades` : ''}
+                {student?.ano_curricular || '—'} · {student?.semestre_curricular || 'Não definido'}
               </div>
             </div>
           </div>
@@ -1103,51 +1439,36 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
                 O sumário curricular será apresentado assim que um curso for associado ao seu registo académico.
               </div>
             </div>
-          ) : curriculumYears.length === 0 ? (
+          ) : activeSemesterCurriculum.length === 0 ? (
             <div className="student-info-item">
               <div style={{ fontSize: '0.84rem', color: '#64748b', lineHeight: 1.5 }}>
-                O plano curricular detalhado para <strong>{cursoInscrito}</strong> ainda não foi publicado nesta área.
+                {activeSemNum === null && activeAnoNum === null
+                  ? 'Sem inscrição semestral activa associada para apresentar as unidades curriculares deste período.'
+                  : `Ainda não foram publicadas unidades curriculares para ${student?.semestre_curricular || 'este semestre'} em ${cursoInscrito}.`}
               </div>
             </div>
           ) : (
-            <>
-              {curriculumYears.length > 1 && (
-                <div className="student-year-tabs" role="tablist" aria-label="Anos académicos do curso">
-                  {curriculumYears.map((anoObj, idx) => (
-                    <button
-                      key={anoObj.ano || idx}
-                      type="button"
-                      role="tab"
-                      aria-selected={selectedYearIdx === idx}
-                      className={`student-year-tab ${selectedYearIdx === idx ? 'active' : ''}`}
-                      onClick={() => setSelectedYearIdx(idx)}
-                    >
-                      {anoObj.titulo || `${anoObj.ano}.º Ano`}
-                    </button>
-                  ))}
-                </div>
+            <div className="student-semester-grid" style={{ gridTemplateColumns: '1fr' }}>
+              {activeSemesterCurriculum.map((anoObj) =>
+                (anoObj.semestres || []).map((sem, sIdx) => (
+                  <div key={`${anoObj.ano || 'a'}-${sem.semestre || sIdx}`} className="student-semester-box">
+                    <h4 className="student-semester-title">
+                      {anoObj.titulo || `${anoObj.ano}.º Ano`} — {sem.titulo || `${sem.semestre}.º Semestre`} (Inscrito)
+                    </h4>
+                    {(sem.modulos || []).map((mod, mIdx) => (
+                      <div key={mod.id || mIdx} className="student-uc-item">
+                        <span>{mod.nome}</span>
+                        {(mod.codigo || mod.cargaHoraria) && (
+                          <span style={{ color: '#64748b', fontSize: '0.73rem', whiteSpace: 'nowrap' }}>
+                            {mod.codigo || mod.cargaHoraria}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ))
               )}
-
-              {activeYearData && (
-                <div className="student-semester-grid">
-                  {(activeYearData.semestres || []).map((sem, sIdx) => (
-                    <div key={sem.semestre || sIdx} className="student-semester-box">
-                      <h4 className="student-semester-title">{sem.titulo || `${sem.semestre}.º Semestre`}</h4>
-                      {(sem.modulos || []).map((mod, mIdx) => (
-                        <div key={mod.id || mIdx} className="student-uc-item">
-                          <span>{mod.nome}</span>
-                          {(mod.codigo || mod.cargaHoraria) && (
-                            <span style={{ color: '#64748b', fontSize: '0.73rem', whiteSpace: 'nowrap' }}>
-                              {mod.codigo || mod.cargaHoraria}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </>
+            </div>
           )}
         </div>
       </div>
@@ -1179,7 +1500,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
           </div>
         ) : enrolledModules.length === 0 ? (
           <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1.35rem', color: '#64748b', fontSize: '0.88rem' }}>
-            Não foram encontrados módulos inscritos.
+            Não foram encontrados módulos inscritos para o {student?.semestre_curricular || 'semestre actual'}.
           </div>
         ) : (
           <div className="student-modules-grid">
