@@ -325,13 +325,20 @@ export default function HomeSchoolSalaVirtual() {
   const [sala, setSala] = useState(null);
   const [conteudo, setConteudo] = useState(null);
   const [activeTab, setActiveTab] = useState(() => queryTab || 'visao-geral');
+  const [loading, setLoading] = useState(true);
+  const contentCardRef = useRef(null);
 
   useEffect(() => {
     if (queryTab) {
       setActiveTab(queryTab);
     }
   }, [queryTab]);
-  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    if (!loading && sala && queryTab && contentCardRef.current) {
+      contentCardRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loading, sala, queryTab]);
   const [feedback, setFeedback] = useState({ msg: '', tipo: '' });
 
   // Novas áreas adicionadas: Plano de Sessões & Tutoria
@@ -1752,7 +1759,11 @@ export default function HomeSchoolSalaVirtual() {
       <div className="sala-virtual-wrap">
         {/* Breadcrumb */}
         <div className="sala-breadcrumbs">
-          <Link to="/homeschool">🏫 Ambiente Virtual de Aprendizagem</Link>
+          <Link to={isIfoptec ? '/ifoptec/dashboard' : '/dashboard'} style={{ fontWeight: 700, color: '#0055a4' }}>
+            ← Voltar ao Dashboard
+          </Link>
+          <span>•</span>
+          <Link to={isIfoptec ? '/ifoptec/homeschool' : '/homeschool'}>🏫 Ambiente Virtual de Aprendizagem</Link>
           <span>›</span>
           <span>{sala.curso}</span>
           <span>›</span>
@@ -2031,7 +2042,7 @@ export default function HomeSchoolSalaVirtual() {
           </aside>
 
           {/* Main Content Area */}
-          <main className="sala-content-card">
+          <main ref={contentCardRef} className="sala-content-card" style={{ scrollMarginTop: '84px' }}>
             {/* HORÁRIO */}
             {activeTab === 'horario' && (
               <div>

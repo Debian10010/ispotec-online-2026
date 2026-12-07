@@ -337,8 +337,11 @@ export default function Dashboard() {
         const effectiveSalaId =
           (selectedResourceSalaId && salasComId.some((m) => String(m.salaId) === String(selectedResourceSalaId))
             ? selectedResourceSalaId
-            : studentContext.primarySalaId) || null;
+            : studentContext.primarySalaId || studentContext.defaultSalaId || (!isIfoptec ? 'sala-ti-pw-2026a' : null)) || null;
         const selectedModObj = salasComId.find((m) => String(m.salaId) === String(effectiveSalaId)) || null;
+        const salaBaseUrl = effectiveSalaId
+          ? `/homeschool/sala/${effectiveSalaId}`
+          : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool');
 
         const recursosDidaticosCards = [
           {
@@ -349,9 +352,7 @@ export default function Dashboard() {
             accent: '#0284c7',
             bg: '#f0f9ff',
             badge: 'Simulação & Prática',
-            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=recursos-digitais` : '/laboratorio-virtual',
-            extraTo: effectiveSalaId ? '/laboratorio-virtual' : null,
-            extraLabel: 'Abrir Lab. Geral →',
+            to: effectiveSalaId ? `${salaBaseUrl}?tab=recursos-digitais` : salaBaseUrl,
           },
           {
             key: 'video-aulas',
@@ -361,7 +362,7 @@ export default function Dashboard() {
             accent: '#dc2626',
             bg: '#fef2f2',
             badge: 'Links Virtuais',
-            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=links-virtuais` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+            to: effectiveSalaId ? `${salaBaseUrl}?tab=links-virtuais` : salaBaseUrl,
           },
           {
             key: 'recursos-virtuais',
@@ -371,7 +372,7 @@ export default function Dashboard() {
             accent: '#7c3aed',
             bg: '#f5f3ff',
             badge: 'Biblioteca Digital',
-            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=recursos-digitais` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+            to: effectiveSalaId ? `${salaBaseUrl}?tab=recursos-digitais` : salaBaseUrl,
           },
           {
             key: 'micro-credenciais',
@@ -381,7 +382,7 @@ export default function Dashboard() {
             accent: '#d97706',
             bg: '#fffbeb',
             badge: 'Certificação Modular',
-            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=microcredenciais` : '/ensino/micro-credenciais',
+            to: effectiveSalaId ? `${salaBaseUrl}?tab=microcredenciais` : '/ensino/micro-credenciais',
           },
           {
             key: 'sala-virtual',
@@ -391,7 +392,7 @@ export default function Dashboard() {
             accent: '#059669',
             bg: '#ecfdf5',
             badge: 'Videoconferência',
-            to: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=videoconferencia` : (isIfoptec ? '/ifoptec/homeschool' : '/homeschool'),
+            to: effectiveSalaId ? `${salaBaseUrl}?tab=videoconferencia` : salaBaseUrl,
           },
           {
             key: 'e-portfolio',
@@ -402,7 +403,7 @@ export default function Dashboard() {
             bg: '#eff6ff',
             badge: 'Registo Académico',
             anchor: '#e-portfolio-estudante',
-            extraTo: effectiveSalaId ? `/homeschool/sala/${effectiveSalaId}?tab=e-portfolio` : null,
+            extraTo: effectiveSalaId ? `${salaBaseUrl}?tab=e-portfolio` : null,
             extraLabel: 'Abrir no AVA →',
           },
         ];
@@ -507,85 +508,106 @@ export default function Dashboard() {
                   gap: '1rem',
                 }}
               >
-                {recursosDidaticosCards.map((card) => (
-                  <div
-                    key={card.key}
-                    style={{
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
-                      borderTop: `3px solid ${card.accent}`,
-                      borderRadius: '12px',
-                      padding: '1.15rem',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      justifyContent: 'space-between',
-                      gap: '0.75rem',
-                    }}
-                  >
-                    <div>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
-                        <span
-                          style={{
-                            width: '38px',
-                            height: '38px',
-                            borderRadius: '10px',
-                            background: card.bg,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            fontSize: '1.2rem',
-                          }}
-                        >
-                          {card.icon}
-                        </span>
-                        <span
-                          style={{
-                            fontSize: '0.7rem',
-                            fontWeight: 700,
-                            color: card.accent,
-                            background: card.bg,
-                            padding: '2px 8px',
-                            borderRadius: '999px',
-                          }}
-                        >
-                          {card.badge}
-                        </span>
-                      </div>
-                      <h3 style={{ margin: '0 0 0.3rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
-                        {card.title}
-                      </h3>
-                      <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
-                        {card.subtitle}
-                      </p>
-                    </div>
+                {recursosDidaticosCards.map((card) => {
+                  const baseCardStyle = {
+                    background: '#f8fafc',
+                    border: '1px solid #e2e8f0',
+                    borderTop: `3px solid ${card.accent}`,
+                    borderRadius: '12px',
+                    padding: '1.15rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: '0.75rem',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    transition: 'transform 0.15s ease, box-shadow 0.15s ease',
+                  };
 
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
-                      {card.anchor ? (
-                        <a
-                          href={card.anchor}
-                          style={{ fontSize: '0.82rem', fontWeight: 700, color: card.accent, textDecoration: 'none' }}
-                        >
-                          Abrir Secção →
-                        </a>
-                      ) : (
-                        <Link
-                          to={card.to}
-                          style={{ fontSize: '0.82rem', fontWeight: 700, color: card.accent, textDecoration: 'none' }}
-                        >
-                          Aceder →
-                        </Link>
-                      )}
-                      {card.extraTo && (
-                        <Link
-                          to={card.extraTo}
-                          style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textDecoration: 'none' }}
-                        >
-                          {card.extraLabel}
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  const cardBody = (
+                    <>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                          <span
+                            style={{
+                              width: '38px',
+                              height: '38px',
+                              borderRadius: '10px',
+                              background: card.bg,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontSize: '1.2rem',
+                            }}
+                          >
+                            {card.icon}
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '0.7rem',
+                              fontWeight: 700,
+                              color: card.accent,
+                              background: card.bg,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                            }}
+                          >
+                            {card.badge}
+                          </span>
+                        </div>
+                        <h3 style={{ margin: '0 0 0.3rem', fontSize: '1rem', fontWeight: 700, color: '#0f172a' }}>
+                          {card.title}
+                        </h3>
+                        <p style={{ margin: 0, fontSize: '0.82rem', color: '#475569', lineHeight: 1.45 }}>
+                          {card.subtitle}
+                        </p>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                        <span style={{ fontSize: '0.82rem', fontWeight: 700, color: card.accent }}>
+                          {card.anchor ? 'Abrir Secção →' : 'Aceder →'}
+                        </span>
+                        {card.extraTo && (
+                          <Link
+                            to={card.extraTo}
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748b', textDecoration: 'none' }}
+                          >
+                            {card.extraLabel}
+                          </Link>
+                        )}
+                      </div>
+                    </>
+                  );
+
+                  if (card.anchor) {
+                    const scrollToPortfolio = (e) => {
+                      if (e) e.preventDefault();
+                      document.getElementById('e-portfolio-estudante')?.scrollIntoView({ behavior: 'smooth' });
+                    };
+                    return (
+                      <div
+                        key={card.key}
+                        role="button"
+                        tabIndex={0}
+                        style={baseCardStyle}
+                        onClick={scrollToPortfolio}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') scrollToPortfolio(e);
+                        }}
+                      >
+                        {cardBody}
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <Link key={card.key} to={card.to} style={baseCardStyle}>
+                      {cardBody}
+                    </Link>
+                  );
+                })}
               </div>
             </section>
 

@@ -493,6 +493,41 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     };
   }, [enrolledModules]);
 
+  // Resolve fallback classroom ID for Recursos Didáticos when student is not explicitly inside membros[]
+  const defaultSalaId = useMemo(() => {
+    const enrolledSala = enrolledModules.find((m) => m.salaId)?.salaId;
+    if (enrolledSala) return enrolledSala;
+
+    const salasScoped = (allSalas || []).filter((s) => {
+      const inst = String(s?.instituicao_id || '').toLowerCase().trim();
+      const cursoLower = String(s?.curso || '').toLowerCase().trim();
+      const itemIfoptec = inst === 'ifoptec' || (inst !== 'ispotec' && IFOPTEC_COURSE_SET.has(cursoLower));
+      return isIfoptec ? itemIfoptec : !itemIfoptec;
+    });
+
+    const targetCourseNorm = normalizeCourseName(cursoInscrito);
+    const matchedCourseAndSem = targetCourseNorm
+      ? salasScoped.find((s) => {
+          const sCourse = normalizeCourseName(s?.curso || '');
+          const courseMatch = sCourse && (sCourse === targetCourseNorm || sCourse.includes(targetCourseNorm) || targetCourseNorm.includes(sCourse));
+          return courseMatch && matchesActivePeriod(s.ano, s.semestre, activeAnoNum, activeSemNum);
+        })
+      : null;
+
+    const matchedCourse =
+      matchedCourseAndSem ||
+      (targetCourseNorm
+        ? salasScoped.find((s) => {
+            const sCourse = normalizeCourseName(s?.curso || '');
+            return sCourse && (sCourse === targetCourseNorm || sCourse.includes(targetCourseNorm) || targetCourseNorm.includes(sCourse));
+          })
+        : null);
+
+    const firstInstSala = matchedCourse || salasScoped[0] || null;
+    if (firstInstSala) return firstInstSala.id || firstInstSala._id;
+    return isIfoptec ? null : 'sala-ti-pw-2026a';
+  }, [enrolledModules, allSalas, isIfoptec, cursoInscrito, activeAnoNum, activeSemNum]);
+
   // Propagate active semester context cleanly to Dashboard parent (Recursos Didáticos & E-Portfólio)
   useEffect(() => {
     if (typeof onAcademicContextChange !== 'function') return;
@@ -500,6 +535,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     onAcademicContextChange({
       activeModules: enrolledModules,
       primarySalaId: primarySala?.salaId || null,
+      defaultSalaId,
       primaryModuleName: primarySala?.nome || '',
       activeSemesterLabel: student?.semestre_curricular || primarySala?.semestre || '',
       activeYearLabel: student?.ano_curricular || primarySala?.ano || '',
@@ -509,6 +545,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
   }, [
     onAcademicContextChange,
     enrolledModules,
+    defaultSalaId,
     student?.semestre_curricular,
     student?.ano_curricular,
     hasActiveEnrollment,
