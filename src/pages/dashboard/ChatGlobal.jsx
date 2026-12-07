@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { chatService } from '../../services/chatService';
 import { userService } from '../../services/userService';
@@ -16,8 +16,25 @@ export default function ChatGlobal({
 }) {
   const { user: authUser } = useAuth();
   const user = userProp || authUser;
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const highlightMsgId = searchParams.get('highlightMsg');
+  const cursoQuery = searchParams.get('curso');
+  const scopeQuery = searchParams.get('scope');
+  const isCourseMode =
+    !embedded &&
+    (location.state?.chatMode === 'curso' || scopeQuery === 'curso' || Boolean(cursoQuery));
+  const activeCourseName = isCourseMode
+    ? String(location.state?.curso || cursoQuery || user?.curso || user?.cursos_associados?.[0] || '').trim()
+    : '';
+  const effectiveTitle = isCourseMode
+    ? `Grupo do Curso${activeCourseName ? ` — ${activeCourseName}` : ''}`
+    : title;
+  const effectiveSubtitle = isCourseMode
+    ? activeCourseName
+      ? `Espaço exclusivo de comunicação entre estudantes e docentes do curso ${activeCourseName}`
+      : 'Espaço exclusivo do curso associado à sua conta'
+    : subtitle;
 
   const [messages, setMessages] = useState([]);
   const [texto, setTexto] = useState('');
@@ -89,7 +106,9 @@ export default function ChatGlobal({
 
   const loadMessages = useCallback(async (isManual = false) => {
     try {
-      const data = await chatService.getGlobalMessages();
+      const data = isCourseMode
+        ? await chatService.getCourseMessages(activeCourseName)
+        : await chatService.getGlobalMessages();
       setMessages((prev) => {
         if (JSON.stringify(prev) !== JSON.stringify(data)) {
           return data;
@@ -98,14 +117,14 @@ export default function ChatGlobal({
       });
       setLastUpdated(new Date());
     } catch (err) {
-      console.error('Erro ao carregar mensagens globais:', err);
+      console.error('Erro ao carregar mensagens:', err);
     } finally {
       if (isFirstLoad.current || isManual) {
         setLoading(false);
         isFirstLoad.current = false;
       }
     }
-  }, []);
+  }, [isCourseMode, activeCourseName]);
 
   const handleScroll = (e) => {
     const target = e.currentTarget;
@@ -113,9 +132,13 @@ export default function ChatGlobal({
     isUserNearBottomRef.current = distanceToBottom <= 120;
   };
 
-  // Initial load
+  // Initial load & reset cleanly when switching between Chat Room and Grupo do Curso
   useEffect(() => {
-    loadMessages();
+    isFirstLoad.current = true;
+    prevMessagesLengthRef.current = 0;
+    setMessages([]);
+    setLoading(true);
+    loadMessages(true);
     loadUsersForMentions();
     const interval = setInterval(() => {
       loadMessages();
@@ -195,6 +218,7 @@ export default function ChatGlobal({
   const handleSend = async (e) => {
     e?.preventDefault();
     if ((!texto.trim() && !selectedFile) || sending) return;
+    if (isCourseMode && !activeCourseName) return;
 
     setSending(true);
     let tipo_mensagem = 'texto';
@@ -215,16 +239,30 @@ export default function ChatGlobal({
     }
 
     try {
-      await chatService.sendGlobalMessage({
-        conteudo: texto.trim(),
-        tipo_mensagem,
-        ficheiro_path,
-        ficheiro_nome,
-        ficheiro_tamanho,
-        reply_to: replyingTo,
-        mencoes: selectedMentions,
-        user,
-      });
+      if (isCourseMode) {
+        await chatService.sendCourseMessage({
+          curso: activeCourseName,
+          conteudo: texto.trim(),
+          tipo_mensagem,
+          ficheiro_path,
+          ficheiro_nome,
+          ficheiro_tamanho,
+          reply_to: replyingTo,
+          mencoes: selectedMentions,
+          user,
+        });
+      } else {
+        await chatService.sendGlobalMessage({
+          conteudo: texto.trim(),
+          tipo_mensagem,
+          ficheiro_path,
+          ficheiro_nome,
+          ficheiro_tamanho,
+          reply_to: replyingTo,
+          mencoes: selectedMentions,
+          user,
+        });
+      }
 
       setTexto('');
       setSelectedFile(null);
@@ -377,7 +415,24 @@ export default function ChatGlobal({
     );
   });
 
+  const normalizeCursoStr = (val = '') =>
+    String(val || '')
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+
   const filteredMentionUsers = allUsers.filter((u) => {
+    if (isCourseMode && activeCourseName) {
+      const targetCursoKey = normalizeCursoStr(activeCourseName);
+      const uRole = String(u.tipo || '').toLowerCase();
+      const isCourseStudentOrMatch =
+        ['admin', 'especialista', 'coordenador', 'docente'].includes(uRole) ||
+        normalizeCursoStr(u.curso) === targetCursoKey ||
+        (Array.isArray(u.cursos_associados) && u.cursos_associados.some((c) => normalizeCursoStr(c) === targetCursoKey));
+      if (!isCourseStudentOrMatch) return false;
+    }
     if (!mentionFilter) return true;
     const name = (u.nome || '').toLowerCase();
     const email = (u.email || '').toLowerCase();
@@ -1354,13 +1409,13 @@ export default function ChatGlobal({
         <div className="chat-header-bar">
           <div className="chat-title-group">
             <h1>
-              💬 {title}
+              {isCourseMode ? '👥' : '💬'} {effectiveTitle}
               <span className="chat-status-pill">
                 <span className="live-dot"></span>
                 Em Direto
               </span>
             </h1>
-            <p>{subtitle}</p>
+            <p>{effectiveSubtitle}</p>
           </div>
 
           <div className="chat-header-actions">
@@ -1383,7 +1438,16 @@ export default function ChatGlobal({
         {/* Community Info Banner */}
         <div className="chat-community-banner">
           <div>
-            📢 <strong>Comunidade Aberta:</strong> Todos os estudantes, docentes e especialistas podem interagir neste canal. Use <code>@</code> para mencionar colegas.
+            {isCourseMode ? (
+              <>
+                🎓 <strong>Grupo Exclusivo do Curso:</strong> Apenas conversas do curso{' '}
+                <strong>{activeCourseName || 'associado'}</strong> são apresentadas neste canal (isolado do Chat Room geral). Use <code>@</code> para mencionar colegas.
+              </>
+            ) : (
+              <>
+                📢 <strong>Comunidade Aberta:</strong> Todos os estudantes, docentes e especialistas podem interagir neste canal. Use <code>@</code> para mencionar colegas.
+              </>
+            )}
           </div>
           <div>
             <input
@@ -1408,13 +1472,25 @@ export default function ChatGlobal({
             {loading ? (
               <div className="empty-chat-state">
                 <div className="empty-chat-icon">⏳</div>
-                <p>A carregar mensagens da comunidade...</p>
+                <p>{isCourseMode ? 'A carregar mensagens do grupo do curso...' : 'A carregar mensagens da comunidade...'}</p>
+              </div>
+            ) : isCourseMode && !activeCourseName ? (
+              <div className="empty-chat-state">
+                <div className="empty-chat-icon">🎓</div>
+                <h3>Curso não associado</h3>
+                <p>A sua conta ainda não possui um curso associado para aceder ao Grupo do Curso.</p>
               </div>
             ) : filteredMessages.length === 0 ? (
               <div className="empty-chat-state">
-                <div className="empty-chat-icon">💬</div>
+                <div className="empty-chat-icon">{isCourseMode ? '👥' : '💬'}</div>
                 <h3>Nenhuma mensagem encontrada</h3>
-                <p>{searchTerm ? 'Tente outra pesquisa.' : 'Seja o primeiro a partilhar uma mensagem com a comunidade ISPOTEC!'}</p>
+                <p>
+                  {searchTerm
+                    ? 'Tente outra pesquisa.'
+                    : isCourseMode
+                    ? `Ainda não existem mensagens no Grupo do Curso (${activeCourseName}). Seja o primeiro a iniciar a conversa!`
+                    : 'Seja o primeiro a partilhar uma mensagem com a comunidade ISPOTEC!'}
+                </p>
               </div>
             ) : (
               filteredMessages.map((m) => {

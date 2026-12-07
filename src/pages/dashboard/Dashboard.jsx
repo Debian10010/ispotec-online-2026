@@ -216,6 +216,7 @@ export default function Dashboard() {
           </div>
           <Link
             to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
+            state={isEstudante ? { chatMode: 'curso', curso: user?.curso || user?.cursos_associados?.[0] || '' } : undefined}
             className="btn btn-primary"
             style={{
               padding: '0.55rem 1.15rem',
