@@ -223,7 +223,7 @@ export default function Dashboard() {
               borderRadius: 'var(--isp-radius-md)'
             }}
           >
-            💬 Abrir Chat Room
+            {isEstudante ? '👥 Grupo do Curso' : '💬 Abrir Chat Room'}
           </Link>
         </div>
       </div>
