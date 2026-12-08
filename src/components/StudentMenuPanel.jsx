@@ -528,6 +528,22 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     return isIfoptec ? null : 'sala-ti-pw-2026a';
   }, [enrolledModules, allSalas, isIfoptec, cursoInscrito, activeAnoNum, activeSemNum]);
 
+  // Filter classrooms belonging to the student's institution & enrolled course
+  const courseSalas = useMemo(() => {
+    const salasScoped = (allSalas || []).filter((s) => {
+      const inst = String(s?.instituicao_id || '').toLowerCase().trim();
+      const cursoLower = String(s?.curso || '').toLowerCase().trim();
+      const itemIfoptec = inst === 'ifoptec' || (inst !== 'ispotec' && IFOPTEC_COURSE_SET.has(cursoLower));
+      return isIfoptec ? itemIfoptec : !itemIfoptec;
+    });
+    const targetCourseNorm = normalizeCourseName(cursoInscrito);
+    if (!targetCourseNorm) return [];
+    return salasScoped.filter((s) => {
+      const sCourse = normalizeCourseName(s?.curso || '');
+      return sCourse && (sCourse === targetCourseNorm || sCourse.includes(targetCourseNorm) || targetCourseNorm.includes(sCourse));
+    });
+  }, [allSalas, isIfoptec, cursoInscrito]);
+
   // Propagate active semester & full real academic context cleanly to Dashboard parent
   useEffect(() => {
     if (typeof onAcademicContextChange !== 'function') return;
@@ -535,7 +551,10 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     onAcademicContextChange({
       student,
       cursoInscrito,
+      totalAnosAcademicos,
+      anoIngresso,
       curriculumYears,
+      courseSalas,
       allEnrolledModules,
       activeModules: enrolledModules,
       primarySalaId: primarySala?.salaId || null,
@@ -553,7 +572,10 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     onAcademicContextChange,
     student,
     cursoInscrito,
+    totalAnosAcademicos,
+    anoIngresso,
     curriculumYears,
+    courseSalas,
     allEnrolledModules,
     enrolledModules,
     defaultSalaId,

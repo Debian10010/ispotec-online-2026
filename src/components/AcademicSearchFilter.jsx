@@ -107,7 +107,10 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
   const {
     student = null,
     cursoInscrito = '',
+    totalAnosAcademicos = null,
+    anoIngresso = '',
     curriculumYears = [],
+    courseSalas = [],
     allEnrolledModules = [],
     salaContentsById = {},
     livroSumarios = null,
@@ -126,7 +129,10 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     const fallbackAnoLetivo =
       extractCalendarYear(student?.ano_letivo) ||
       extractCalendarYear(student?.ano_ingresso) ||
-      '';
+      extractCalendarYear(anoIngresso) ||
+      extractCalendarYear(desempenhoData?.tutoria?.ano_lectivo) ||
+      extractCalendarYear(student?.data_registo) ||
+      String(new Date().getFullYear());
 
     // 1. Módulos/Cadeiras efectivamente inscritos pelo estudante
     (allEnrolledModules || []).forEach((mod) => {
@@ -205,6 +211,35 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
         });
       });
     }
+
+    // 2.5 Salas virtuais do curso inscrito (quando ainda não ligadas por membros)
+    (courseSalas || []).forEach((s) => {
+      const sMod = s.modulo || s.disciplina || s.nome || '';
+      const sNorm = normalizeText(sMod);
+      if (!sNorm || enrolledByNorm.has(sNorm)) return;
+      const rec = {
+        id: `sala-${s.id || s._id || sNorm}`,
+        criterio: 'modulo',
+        titulo: sMod,
+        cadeira: sMod,
+        codigo: s.codigo || '',
+        anoLetivo: extractCalendarYear(s.ano || s.dataInicio) || fallbackAnoLetivo,
+        anoCurricular:
+          extractLeadingNum(s.ano) && extractLeadingNum(s.ano) <= 10
+            ? formatCurricularYearLabel(s.ano)
+            : student?.ano_curricular
+            ? formatCurricularYearLabel(student.ano_curricular)
+            : '',
+        semestre: s.semestre ? formatSemesterLabel(s.semestre) : '',
+        docente: s.docente || '',
+        situacao: 'nao_realizada',
+        detalheEstado: 'Sala do Curso',
+        descricao: s.codigo ? `Código ${s.codigo}` : s.nome || cursoInscrito,
+        to: `/homeschool/sala/${s.id || s._id}`,
+      };
+      records.push(rec);
+      enrolledByNorm.set(sNorm, rec);
+    });
 
     // 3. Registos reais das salas do estudante (Avaliações, Exames, Recursos Didáticos)
     Object.entries(salaContentsById || {}).forEach(([salaId, content]) => {
@@ -321,7 +356,9 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
   }, [
     allEnrolledModules,
     curriculumYears,
+    courseSalas,
     cursoInscrito,
+    anoIngresso,
     salaContentsById,
     livroSumarios,
     desempenhoData,
@@ -329,30 +366,80 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     student,
   ]);
 
-  // Opções dinâmicas estritamente baseadas nos registos reais disponíveis
+  // Opções dinâmicas estritamente baseadas nos registos reais disponíveis do estudante
   const filterOptions = useMemo(() => {
-    const anosLetivos = Array.from(new Set(academicRecords.map((r) => r.anoLetivo).filter(Boolean))).sort().reverse();
-    const anosCurriculares = Array.from(
-      new Set(
-        [
-          ...(curriculumYears || []).map((a) => formatCurricularYearLabel(a.ano || a.titulo)),
-          ...academicRecords.map((r) => r.anoCurricular),
-        ].filter(Boolean)
-      )
-    ).sort((a, b) => (extractLeadingNum(a) || 99) - (extractLeadingNum(b) || 99));
+    const yearSet = new Set();
+    const currentCalYear = new Date().getFullYear();
+    const startCalYear = Number(extractCalendarYear(anoIngresso || student?.data_registo));
 
-    const semestres = Array.from(
-      new Set(
-        [
-          ...(curriculumYears || []).flatMap((a) =>
-            (a.semestres || []).map((s) => formatSemesterLabel(s.semestre || s.titulo))
-          ),
-          ...academicRecords.map((r) => r.semestre),
-        ].filter(Boolean)
-      )
-    ).sort((a, b) => (extractLeadingNum(a) || 99) - (extractLeadingNum(b) || 99));
+    if (Number.isFinite(startCalYear) && startCalYear >= 2018 && startCalYear <= currentCalYear) {
+      for (let y = startCalYear; y <= currentCalYear; y += 1) {
+        yearSet.add(String(y));
+      }
+    }
 
-    const cadeiras = Array.from(new Set(academicRecords.map((r) => r.cadeira).filter(Boolean))).sort();
+    academicRecords.forEach((r) => {
+      if (r.anoLetivo) yearSet.add(r.anoLetivo);
+    });
+    (courseSalas || []).forEach((s) => {
+      const y = extractCalendarYear(s.ano || s.dataInicio);
+      if (y) yearSet.add(y);
+    });
+    if (desempenhoData?.tutoria?.ano_lectivo) {
+      const y = extractCalendarYear(desempenhoData.tutoria.ano_lectivo);
+      if (y) yearSet.add(y);
+    }
+    if (yearSet.size === 0) {
+      yearSet.add(String(currentCalYear));
+    }
+    const anosLetivos = Array.from(yearSet).sort().reverse();
+
+    const curYearsSet = new Set(
+      [
+        ...(curriculumYears || []).map((a) => formatCurricularYearLabel(a.ano || a.titulo)),
+        ...academicRecords.map((r) => r.anoCurricular),
+        student?.ano_curricular ? formatCurricularYearLabel(student.ano_curricular) : '',
+      ].filter(Boolean)
+    );
+    if (totalAnosAcademicos && Number(totalAnosAcademicos) >= 1 && Number(totalAnosAcademicos) <= 6) {
+      for (let idx = 1; idx <= Number(totalAnosAcademicos); idx += 1) {
+        curYearsSet.add(`${idx}.º Ano`);
+      }
+    }
+    const anosCurriculares = Array.from(curYearsSet).sort(
+      (a, b) => (extractLeadingNum(a) || 99) - (extractLeadingNum(b) || 99)
+    );
+
+    const semSet = new Set(
+      [
+        ...(curriculumYears || []).flatMap((a) =>
+          (a.semestres || []).map((s) => formatSemesterLabel(s.semestre || s.titulo))
+        ),
+        ...academicRecords.map((r) => r.semestre),
+        student?.semestre_curricular ? formatSemesterLabel(student.semestre_curricular) : '',
+      ].filter(Boolean)
+    );
+    if (semSet.size <= 1) {
+      semSet.add('1.º Semestre');
+      semSet.add('2.º Semestre');
+    }
+    const semestres = Array.from(semSet).sort(
+      (a, b) => (extractLeadingNum(a) || 99) - (extractLeadingNum(b) || 99)
+    );
+
+    // Cadeiras dinâmicas filtradas pelo ano curricular / semestre seleccionados (ou todas do curso)
+    const scopedByPeriod = academicRecords.filter((r) => {
+      if (draftFilters.anoCurricular && r.anoCurricular && r.anoCurricular !== draftFilters.anoCurricular) {
+        return false;
+      }
+      if (draftFilters.semestre && r.semestre && r.semestre !== draftFilters.semestre) {
+        return false;
+      }
+      return true;
+    });
+    const sourceForCadeiras = scopedByPeriod.some((r) => r.cadeira) ? scopedByPeriod : academicRecords;
+    const cadeiras = Array.from(new Set(sourceForCadeiras.map((r) => r.cadeira).filter(Boolean))).sort();
+
     const docentes = Array.from(new Set(academicRecords.map((r) => r.docente).filter(Boolean))).sort();
 
     // Apenas estados realmente suportados pelos registos do estudante
@@ -363,7 +450,19 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     const presentCriterios = Array.from(new Set(academicRecords.map((r) => r.criterio).filter(Boolean)));
 
     return { anosLetivos, anosCurriculares, semestres, cadeiras, docentes, situacoes, presentCriterios };
-  }, [academicRecords, curriculumYears]);
+  }, [
+    academicRecords,
+    curriculumYears,
+    courseSalas,
+    totalAnosAcademicos,
+    anoIngresso,
+    student?.data_registo,
+    student?.ano_curricular,
+    student?.semestre_curricular,
+    desempenhoData?.tutoria?.ano_lectivo,
+    draftFilters.anoCurricular,
+    draftFilters.semestre,
+  ]);
 
   const filteredResults = useMemo(() => {
     const kw = normalizeText(appliedFilters.keyword);
@@ -528,10 +627,14 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               id="acad-ano-letivo"
               className="form-select"
               value={draftFilters.anoLetivo}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, anoLetivo: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...draftFilters, anoLetivo: e.target.value };
+                setDraftFilters(next);
+                if (hasSearched) setAppliedFilters(next);
+              }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
             >
-              <option value="">Todos os anos disponíveis</option>
+              <option value="">Todos os anos</option>
               {filterOptions.anosLetivos.map((y) => (
                 <option key={y} value={y}>
                   {y}
@@ -549,10 +652,14 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               id="acad-ano-curricular"
               className="form-select"
               value={draftFilters.anoCurricular}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, anoCurricular: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...draftFilters, anoCurricular: e.target.value };
+                setDraftFilters(next);
+                if (hasSearched) setAppliedFilters(next);
+              }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
             >
-              <option value="">Todos os anos do curso</option>
+              <option value="">Todos os anos</option>
               {filterOptions.anosCurriculares.map((ac) => (
                 <option key={ac} value={ac}>
                   {ac}
@@ -570,7 +677,11 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               id="acad-semestre"
               className="form-select"
               value={draftFilters.semestre}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, semestre: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...draftFilters, semestre: e.target.value };
+                setDraftFilters(next);
+                if (hasSearched) setAppliedFilters(next);
+              }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
             >
               <option value="">Todos os semestres</option>
@@ -582,26 +693,29 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </select>
           </div>
 
-          {/* D. Cadeira / Disciplina */}
+          {/* D. Cadeira / Disciplina (Dropdown Dinâmico) */}
           <div>
             <label htmlFor="acad-cadeira" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
               Cadeira / Disciplina
             </label>
-            <input
+            <select
               id="acad-cadeira"
-              list="acad-cadeiras-list"
-              type="text"
-              className="form-input"
-              placeholder="Pesquisar cadeira..."
+              className="form-select"
               value={draftFilters.cadeira}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, cadeira: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...draftFilters, cadeira: e.target.value };
+                setDraftFilters(next);
+                if (hasSearched) setAppliedFilters(next);
+              }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
-            />
-            <datalist id="acad-cadeiras-list">
+            >
+              <option value="">Todas as cadeiras</option>
               {filterOptions.cadeiras.map((c) => (
-                <option key={c} value={c} />
+                <option key={c} value={c}>
+                  {c}
+                </option>
               ))}
-            </datalist>
+            </select>
           </div>
 
           {/* E. Situação da Cadeira */}
@@ -613,7 +727,11 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               id="acad-situacao"
               className="form-select"
               value={draftFilters.situacao}
-              onChange={(e) => setDraftFilters((f) => ({ ...f, situacao: e.target.value }))}
+              onChange={(e) => {
+                const next = { ...draftFilters, situacao: e.target.value };
+                setDraftFilters(next);
+                if (hasSearched) setAppliedFilters(next);
+              }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
             >
               <option value="todas">Todas</option>
