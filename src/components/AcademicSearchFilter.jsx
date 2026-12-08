@@ -2,16 +2,16 @@ import React, { useState, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 
 const SITUACAO_LABELS = {
+  regular: { label: 'Regular', bg: '#d1fae5', color: '#065f46', border: '#6ee7b7' },
   em_curso: { label: 'Em curso', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
-  concluida: { label: 'Concluída', bg: '#dcfce7', color: '#166534', border: '#86efac' },
-  aprovada: { label: 'Aprovada', bg: '#d1fae5', color: '#065f46', border: '#6ee7b7' },
-  reprovada: { label: 'Reprovada', bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
+  aprovado: { label: 'Aprovado', bg: '#d1fae5', color: '#065f46', border: '#6ee7b7' },
+  reprovado: { label: 'Reprovado', bg: '#fee2e2', color: '#991b1b', border: '#fca5a5' },
   em_atraso: { label: 'Em atraso', bg: '#fef3c7', color: '#92400e', border: '#fde68a' },
-  nao_realizada: { label: 'Não realizada', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
+  futura: { label: 'Por frequentar', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
 };
 
 const CRITERIO_LABELS = {
-  modulo: 'Módulo / Disciplina',
+  modulo: 'Disciplina / Cadeira',
   avaliacao: 'Avaliação / Exame',
   trabalho: 'Trabalho Académico / Portfólio',
   sumario: 'Sumário de Aula',
@@ -38,6 +38,10 @@ function normalizeText(val = '') {
     .trim();
 }
 
+function normalizeCourseKey(val = '') {
+  return normalizeText(val).replace(/^(licenciatura|mestrado|pos-graduacao|curso)\s+(em|de)\s+/i, '').trim();
+}
+
 function extractLeadingNum(val = '') {
   const m = String(val || '').match(/\d+/);
   return m ? Number(m[0]) : null;
@@ -60,43 +64,189 @@ function formatSemesterLabel(val = '') {
   return String(val || '').trim();
 }
 
-function resolveModuleSituacao(mod, student, tutoriaAlertas = [], desempenhoData = null) {
-  const modNorm = normalizeText(mod.nome);
-  const rawEstado = normalizeText(mod.estado || '');
+function getLinearSemesterIndex(anoVal, semVal) {
+  const s = extractLeadingNum(semVal);
+  const a = extractLeadingNum(anoVal);
+  const yearNum = a && a >= 1 && a <= 10 ? a : null;
+  if (!s) return yearNum ? (yearNum - 1) * 2 + 1 : null;
+  if (s > 2) return s; // Semestres sequenciais (3.º, 4.º...)
+  if (yearNum) return (yearNum - 1) * 2 + s;
+  return s;
+}
 
-  // Verificar lista explícita de cadeiras em atraso no registo do estudante
-  const overdueList = Array.isArray(student?.cadeiras_em_atraso) ? student.cadeiras_em_atraso : [];
-  if (overdueList.some((c) => normalizeText(c) === modNorm || modNorm.includes(normalizeText(c)))) {
-    return 'em_atraso';
-  }
+function belongsToStudentCourse(candidateCurso = '', studentCursoNorm = '') {
+  if (!studentCursoNorm) return false;
+  const cNorm = normalizeCourseKey(candidateCurso);
+  if (!cNorm) return true; // Quando item não traz campo curso explícito, validar pela lista curricular
+  return cNorm === studentCursoNorm || cNorm.includes(studentCursoNorm) || studentCursoNorm.includes(cNorm);
+}
 
-  // Verificar alertas pedagógicos reais de tutoria sobre esta cadeira
-  const hasOverdueAlert = tutoriaAlertas.some((al) => {
-    if (al?.resolvido) return false;
-    const text = normalizeText(`${al?.criterio || ''} ${al?.mensagem || ''}`);
-    return text.includes('atraso') && modNorm && text.includes(modNorm);
-  });
-  if (hasOverdueAlert) return 'em_atraso';
+function findMatchingGradeRecord(discNorm, desempenhoData = null, student = null) {
+  if (!discNorm) return null;
 
-  // Verificar resultados/notas lançadas
   const resultados = Array.isArray(desempenhoData?.resultados) ? desempenhoData.resultados : [];
-  const matchedResult = resultados.find((r) => {
+  for (const r of resultados) {
     const rName = normalizeText(r.disciplina || r.modulo || r.titulo || '');
-    return rName && modNorm && (rName === modNorm || rName.includes(modNorm) || modNorm.includes(rName));
-  });
-  if (matchedResult) {
-    const nota = Number(matchedResult.nota ?? matchedResult.avaliacao ?? matchedResult.classificacao);
-    if (Number.isFinite(nota)) {
-      return nota >= 10 ? 'aprovada' : 'reprovada';
+    if (rName && (rName === discNorm || rName.includes(discNorm) || discNorm.includes(rName))) {
+      const nota = Number(r.nota ?? r.avaliacao ?? r.classificacao);
+      return {
+        nota: Number.isFinite(nota) ? nota : null,
+        estado: r.estado || r.situacao || '',
+      };
     }
   }
 
-  if (rawEstado.includes('aprov')) return 'aprovada';
-  if (rawEstado.includes('reprov')) return 'reprovada';
-  if (rawEstado.includes('conclu')) return 'concluida';
-  if (rawEstado.includes('atras')) return 'em_atraso';
-  if (rawEstado.includes('nao') || rawEstado.includes('pendente')) return 'nao_realizada';
-  return 'em_curso';
+  const avaliacoes = Array.isArray(desempenhoData?.avaliacoes) ? desempenhoData.avaliacoes : [];
+  for (const av of avaliacoes) {
+    const aName = normalizeText(av.unidade_id?.titulo || av.disciplina || av.modulo || av.comentario || '');
+    if (aName && (aName === discNorm || aName.includes(discNorm) || discNorm.includes(aName))) {
+      const nota = Number(av.nota);
+      return {
+        nota: Number.isFinite(nota) ? nota : null,
+        estado: av.tipo || '',
+      };
+    }
+  }
+
+  if (Array.isArray(student?.historico_notas)) {
+    for (const h of student.historico_notas) {
+      const hName = normalizeText(h.disciplina || h.cadeira || h.modulo || '');
+      if (hName && (hName === discNorm || hName.includes(discNorm) || discNorm.includes(hName))) {
+        const nota = Number(h.nota ?? h.nota_final);
+        return {
+          nota: Number.isFinite(nota) ? nota : null,
+          estado: h.situacao || h.estado || '',
+        };
+      }
+    }
+  }
+
+  return null;
+}
+
+function classifyCourseDiscipline({
+  nome,
+  anoCurricular,
+  semestre,
+  rawEstado = '',
+  isEnrolled = false,
+  studentLinearSem = null,
+  student,
+  tutoriaAlertas = [],
+  desempenhoData = null,
+  hasPastEvaluationHistory = false,
+}) {
+  const discNorm = normalizeText(nome);
+  const modLinearSem = getLinearSemesterIndex(anoCurricular, semestre);
+  const isPastPeriod = Boolean(studentLinearSem && modLinearSem && modLinearSem < studentLinearSem);
+  const isCurrentPeriod = Boolean(studentLinearSem && modLinearSem && modLinearSem === studentLinearSem);
+  const isFuturePeriod = Boolean(studentLinearSem && modLinearSem && modLinearSem > studentLinearSem);
+
+  const overdueList = Array.isArray(student?.cadeiras_em_atraso) ? student.cadeiras_em_atraso : [];
+  const explicitlyOverdue = overdueList.some((c) => {
+    const cn = normalizeText(c);
+    return cn && discNorm && (cn === discNorm || discNorm.includes(cn) || cn.includes(discNorm));
+  });
+
+  const hasOverdueAlert = tutoriaAlertas.some((al) => {
+    if (al?.resolvido) return false;
+    const text = normalizeText(`${al?.criterio || ''} ${al?.mensagem || ''}`);
+    return text.includes('atraso') && discNorm && text.includes(discNorm);
+  });
+
+  const gradeInfo = findMatchingGradeRecord(discNorm, desempenhoData, student);
+  const notaFinal = gradeInfo?.nota ?? null;
+  const combinedEstado = normalizeText(`${rawEstado} ${gradeInfo?.estado || ''}`);
+
+  // Dispensas / Equivalências contam como concluídas com aproveitamento
+  if (combinedEstado.includes('dispens') || combinedEstado.includes('equivalen')) {
+    return {
+      situacao: 'aprovado',
+      notaFinal,
+      isOverduePending: false,
+      detalheEstado: combinedEstado.includes('equivalen') ? 'Equivalência (Aprovado)' : 'Dispensado (Aprovado)',
+    };
+  }
+
+  if (explicitlyOverdue || hasOverdueAlert || combinedEstado.includes('atras')) {
+    return {
+      situacao: 'em_atraso',
+      notaFinal,
+      isOverduePending: true,
+      detalheEstado: 'Em atraso',
+    };
+  }
+
+  if (notaFinal !== null) {
+    if (notaFinal >= 10) {
+      return {
+        situacao: 'aprovado',
+        notaFinal,
+        isOverduePending: false,
+        detalheEstado: `Aprovado (${notaFinal} val.)`,
+      };
+    }
+    return {
+      situacao: 'reprovado',
+      notaFinal,
+      isOverduePending: isPastPeriod,
+      detalheEstado: `Reprovado (${notaFinal} val.)`,
+    };
+  }
+
+  if (combinedEstado.includes('aprov') || combinedEstado.includes('conclu')) {
+    return {
+      situacao: 'aprovado',
+      notaFinal: null,
+      isOverduePending: false,
+      detalheEstado: 'Aprovado',
+    };
+  }
+
+  if (combinedEstado.includes('reprov')) {
+    return {
+      situacao: 'reprovado',
+      notaFinal: null,
+      isOverduePending: isPastPeriod,
+      detalheEstado: 'Reprovado',
+    };
+  }
+
+  // Período actual: nunca marcar como em atraso por ainda não possuir nota
+  if (isCurrentPeriod || (isEnrolled && !isPastPeriod)) {
+    return {
+      situacao: 'em_curso',
+      notaFinal: null,
+      isOverduePending: false,
+      detalheEstado: 'Em curso',
+    };
+  }
+
+  // Período anterior já encerrado sem aprovação registada (quando existe histórico de progresso/inscrição anterior)
+  if (isPastPeriod && (isEnrolled || hasPastEvaluationHistory)) {
+    return {
+      situacao: 'em_atraso',
+      notaFinal: null,
+      isOverduePending: true,
+      detalheEstado: 'Pendente de período anterior',
+    };
+  }
+
+  if (isFuturePeriod) {
+    return {
+      situacao: 'futura',
+      notaFinal: null,
+      isOverduePending: false,
+      detalheEstado: 'Semestre subsequente',
+    };
+  }
+
+  return {
+    situacao: isEnrolled ? 'em_curso' : 'futura',
+    notaFinal: null,
+    isOverduePending: false,
+    detalheEstado: isEnrolled ? 'Em curso' : 'Plano curricular do curso',
+  };
 }
 
 export default function AcademicSearchFilter({ studentContext = {}, portfolioItems = [] }) {
@@ -110,6 +260,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     totalAnosAcademicos = null,
     anoIngresso = '',
     curriculumYears = [],
+    dbUCs = [],
     courseSalas = [],
     allEnrolledModules = [],
     salaContentsById = {},
@@ -118,13 +269,26 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     loadingContext = false,
   } = studentContext;
 
-  // Compilar apenas registos académicos reais do estudante/curso inscrito
-  const academicRecords = useMemo(() => {
+  const studentCursoNorm = useMemo(() => normalizeCourseKey(cursoInscrito), [cursoInscrito]);
+  const studentLinearSem = useMemo(
+    () => getLinearSemesterIndex(student?.ano_curricular, student?.semestre_curricular),
+    [student?.ano_curricular, student?.semestre_curricular]
+  );
+
+  // Compilar apenas disciplinas e registos académicos reais pertencentes ao curso do estudante
+  const { academicRecords, courseDisciplines } = useMemo(() => {
     const records = [];
-    const enrolledByNorm = new Map();
+    const discMap = new Map(); // Deduplicação estrita de cadeiras do curso por nome normalizado
     const tutoriaAlertas = Array.isArray(desempenhoData?.tutoria?.alertas)
       ? desempenhoData.tutoria.alertas
       : [];
+
+    const hasPastEvaluationHistory = Boolean(
+      (Array.isArray(desempenhoData?.resultados) && desempenhoData.resultados.length > 0) ||
+        (Array.isArray(desempenhoData?.avaliacoes) && desempenhoData.avaliacoes.length > 0) ||
+        Number(student?.disciplinas_concluidas || 0) > 0 ||
+        Number(student?.disciplinas_pendentes || 0) > 0
+    );
 
     const fallbackAnoLetivo =
       extractCalendarYear(student?.ano_letivo) ||
@@ -134,116 +298,159 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
       extractCalendarYear(student?.data_registo) ||
       String(new Date().getFullYear());
 
-    // 1. Módulos/Cadeiras efectivamente inscritos pelo estudante
-    (allEnrolledModules || []).forEach((mod) => {
-      const modNorm = normalizeText(mod.nome);
-      const calYear = extractCalendarYear(mod.ano) || fallbackAnoLetivo;
-      const curYear =
-        extractLeadingNum(mod.ano) && extractLeadingNum(mod.ano) <= 10
-          ? formatCurricularYearLabel(mod.ano)
-          : student?.ano_curricular
-          ? formatCurricularYearLabel(student.ano_curricular)
-          : '';
-      const semLabel = mod.semestre ? formatSemesterLabel(mod.semestre) : '';
-      const situacao = resolveModuleSituacao(mod, student, tutoriaAlertas, desempenhoData);
+    const upsertDiscipline = (data) => {
+      const name = String(data.nome || '').trim();
+      const norm = normalizeText(name);
+      if (!norm) return;
 
-      const rec = {
-        id: `mod-${mod.key || mod.nome}`,
-        criterio: 'modulo',
-        titulo: mod.nome,
-        cadeira: mod.nome,
-        codigo: mod.codigo || '',
-        anoLetivo: calYear,
-        anoCurricular: curYear,
-        semestre: semLabel,
-        docente: mod.docente || '',
-        situacao,
-        detalheEstado: SITUACAO_LABELS[situacao]?.label || mod.estado || 'Em curso',
-        descricao: mod.codigo ? `Código ${mod.codigo}` : cursoInscrito || 'Disciplina inscrita',
-        to: mod.salaId
-          ? `/homeschool/sala/${mod.salaId}`
-          : mod.groupId
-          ? `/dashboard/group-view?id=${mod.groupId}`
-          : null,
-      };
-      records.push(rec);
-      if (modNorm) enrolledByNorm.set(modNorm, rec);
-    });
+      const existing = discMap.get(norm);
+      if (existing) {
+        existing.anoCurricular = existing.anoCurricular || data.anoCurricular;
+        existing.semestre = existing.semestre || data.semestre;
+        existing.anoLetivo = existing.anoLetivo || data.anoLetivo;
+        existing.docente = existing.docente || data.docente;
+        existing.codigo = existing.codigo || data.codigo;
+        existing.to = existing.to || data.to;
+        existing.isEnrolled = existing.isEnrolled || Boolean(data.isEnrolled);
+        if (data.rawEstado && data.rawEstado !== 'Disponível') {
+          existing.rawEstado = data.rawEstado;
+        }
+      } else {
+        discMap.set(norm, {
+          norm,
+          nome: name,
+          codigo: data.codigo || '',
+          curso: cursoInscrito,
+          anoLetivo: data.anoLetivo || fallbackAnoLetivo,
+          anoCurricular: data.anoCurricular || '',
+          semestre: data.semestre || '',
+          docente: data.docente || '',
+          rawEstado: data.rawEstado || '',
+          isEnrolled: Boolean(data.isEnrolled),
+          to: data.to || null,
+        });
+      }
+    };
 
-    // 2. Unidades curriculares do curso inscrito (apenas do curso efectivo do estudante)
+    // 1. Estrutura curricular oficial do curso inscrito
     if (cursoInscrito && Array.isArray(curriculumYears)) {
       curriculumYears.forEach((anoObj) => {
         const anoCurLabel = formatCurricularYearLabel(anoObj.ano || anoObj.titulo);
         (anoObj.semestres || []).forEach((sem) => {
           const semLabel = formatSemesterLabel(sem.semestre || sem.titulo);
-          (sem.modulos || []).forEach((uc, idx) => {
-            const ucNorm = normalizeText(uc.nome);
-            if (!ucNorm) return;
-            const existing = enrolledByNorm.get(ucNorm);
-            if (existing) {
-              if (!existing.anoCurricular) existing.anoCurricular = anoCurLabel;
-              if (!existing.semestre) existing.semestre = semLabel;
-              if (!existing.docente && uc.docente) existing.docente = uc.docente;
-              return;
-            }
-            const situacao = resolveModuleSituacao(
-              { nome: uc.nome, estado: 'nao_realizada' },
-              student,
-              tutoriaAlertas,
-              desempenhoData
-            );
-            records.push({
-              id: `uc-${uc.id || ucNorm}-${idx}`,
-              criterio: 'modulo',
-              titulo: uc.nome,
-              cadeira: uc.nome,
+          (sem.modulos || []).forEach((uc) => {
+            upsertDiscipline({
+              nome: uc.nome,
               codigo: uc.codigo || '',
-              anoLetivo: fallbackAnoLetivo,
               anoCurricular: anoCurLabel,
               semestre: semLabel,
               docente: uc.docente || '',
-              situacao: situacao === 'em_curso' ? 'nao_realizada' : situacao,
-              detalheEstado: SITUACAO_LABELS[situacao === 'em_curso' ? 'nao_realizada' : situacao]?.label || 'Não realizada',
-              descricao: uc.cargaHoraria ? `Plano curricular (${uc.cargaHoraria})` : 'Unidade curricular do plano do curso',
-              to: null,
+              rawEstado: uc.estado || '',
             });
           });
         });
       });
     }
 
-    // 2.5 Salas virtuais do curso inscrito (quando ainda não ligadas por membros)
+    // 2. Unidades curriculares da base de dados para este curso
+    (dbUCs || []).forEach((uc) => {
+      if (uc.curso && !belongsToStudentCourse(uc.curso, studentCursoNorm)) return;
+      upsertDiscipline({
+        nome: uc.uc || uc.nome,
+        codigo: uc.tipo || '',
+        semestre: uc.semestre ? formatSemesterLabel(uc.semestre) : '',
+        docente: uc.docente || '',
+      });
+    });
+
+    // 3. Salas virtuais do curso inscrito
     (courseSalas || []).forEach((s) => {
+      if (s.curso && !belongsToStudentCourse(s.curso, studentCursoNorm)) return;
       const sMod = s.modulo || s.disciplina || s.nome || '';
-      const sNorm = normalizeText(sMod);
-      if (!sNorm || enrolledByNorm.has(sNorm)) return;
-      const rec = {
-        id: `sala-${s.id || s._id || sNorm}`,
-        criterio: 'modulo',
-        titulo: sMod,
-        cadeira: sMod,
+      upsertDiscipline({
+        nome: sMod,
         codigo: s.codigo || '',
         anoLetivo: extractCalendarYear(s.ano || s.dataInicio) || fallbackAnoLetivo,
         anoCurricular:
           extractLeadingNum(s.ano) && extractLeadingNum(s.ano) <= 10
             ? formatCurricularYearLabel(s.ano)
-            : student?.ano_curricular
-            ? formatCurricularYearLabel(student.ano_curricular)
             : '',
         semestre: s.semestre ? formatSemesterLabel(s.semestre) : '',
         docente: s.docente || '',
-        situacao: 'nao_realizada',
-        detalheEstado: 'Sala do Curso',
-        descricao: s.codigo ? `Código ${s.codigo}` : s.nome || cursoInscrito,
         to: `/homeschool/sala/${s.id || s._id}`,
-      };
-      records.push(rec);
-      enrolledByNorm.set(sNorm, rec);
+      });
     });
 
-    // 3. Registos reais das salas do estudante (Avaliações, Exames, Recursos Didáticos)
+    // 4. Módulos/grupos efectivamente inscritos (somente se pertencerem ao curso do estudante)
+    (allEnrolledModules || []).forEach((mod) => {
+      const normMod = normalizeText(mod.nome);
+      const belongsByCurso = mod.curso ? belongsToStudentCourse(mod.curso, studentCursoNorm) : discMap.has(normMod) || !cursoInscrito;
+      if (!belongsByCurso) return;
+
+      upsertDiscipline({
+        nome: mod.nome,
+        codigo: mod.codigo || '',
+        anoLetivo: extractCalendarYear(mod.ano) || fallbackAnoLetivo,
+        anoCurricular:
+          extractLeadingNum(mod.ano) && extractLeadingNum(mod.ano) <= 10
+            ? formatCurricularYearLabel(mod.ano)
+            : student?.ano_curricular
+            ? formatCurricularYearLabel(student.ano_curricular)
+            : '',
+        semestre: mod.semestre ? formatSemesterLabel(mod.semestre) : '',
+        docente: mod.docente || '',
+        rawEstado: mod.estado || 'Inscrito',
+        isEnrolled: true,
+        to: mod.salaId
+          ? `/homeschool/sala/${mod.salaId}`
+          : mod.groupId
+          ? `/dashboard/group-view?id=${mod.groupId}`
+          : null,
+      });
+    });
+
+    // Classificar cada disciplina deduplicada com as regras académicas reais
+    const classifiedDisciplines = Array.from(discMap.values()).map((disc) => {
+      const classification = classifyCourseDiscipline({
+        nome: disc.nome,
+        anoCurricular: disc.anoCurricular,
+        semestre: disc.semestre,
+        rawEstado: disc.rawEstado,
+        isEnrolled: disc.isEnrolled,
+        studentLinearSem,
+        student,
+        tutoriaAlertas,
+        desempenhoData,
+        hasPastEvaluationHistory,
+      });
+
+      const rec = {
+        id: `disc-${disc.norm}`,
+        criterio: 'modulo',
+        titulo: disc.nome,
+        cadeira: disc.nome,
+        curso: disc.curso || cursoInscrito,
+        codigo: disc.codigo,
+        anoLetivo: disc.anoLetivo,
+        anoCurricular: disc.anoCurricular,
+        semestre: disc.semestre,
+        docente: disc.docente,
+        situacao: classification.situacao,
+        notaFinal: classification.notaFinal,
+        isOverduePending: classification.isOverduePending,
+        detalheEstado: classification.detalheEstado,
+        descricao: disc.codigo ? `Código ${disc.codigo}` : disc.curso || 'Disciplina do curso',
+        to: disc.to,
+      };
+      records.push(rec);
+      return rec;
+    });
+
+    // 5. Registos reais das salas do estudante (Avaliações, Exames, Recursos Didáticos)
     Object.entries(salaContentsById || {}).forEach(([salaId, content]) => {
       const modInfo = (allEnrolledModules || []).find((m) => String(m.salaId) === String(salaId));
+      if (modInfo?.curso && !belongsToStudentCourse(modInfo.curso, studentCursoNorm)) return;
+
       const cadeira = modInfo?.nome || '';
       const anoLetivo = extractCalendarYear(modInfo?.ano) || fallbackAnoLetivo;
       const anoCurricular =
@@ -261,17 +468,20 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
       ].forEach((av, idx) => {
         const avTitle = av.titulo || av.nome || av.modulo || `${av._sub} ${idx + 1}`;
         const rawEst = normalizeText(av.estado || '');
-        const sit = rawEst.includes('conclu') || rawEst.includes('realiz') ? 'concluida' : 'em_curso';
+        const sit = rawEst.includes('aprov') || rawEst.includes('conclu') || rawEst.includes('realiz') ? 'aprovado' : 'em_curso';
         records.push({
           id: `av-${salaId}-${av.id || idx}`,
           criterio: 'avaliacao',
           titulo: avTitle,
           cadeira: av.modulo || cadeira,
+          curso: cursoInscrito,
           anoLetivo: extractCalendarYear(av.data) || anoLetivo,
           anoCurricular,
           semestre,
           docente,
           situacao: sit,
+          notaFinal: Number.isFinite(Number(av.nota)) ? Number(av.nota) : null,
+          isOverduePending: false,
           detalheEstado: `${av._sub} · ${av.estado || 'Agendada'}`,
           descricao: [av.data, av.hora, av.local || av.modalidade].filter(Boolean).join(' · '),
           to: `/homeschool/sala/${salaId}?tab=${av._sub === 'Exame' ? 'exames' : 'avaliacoes'}`,
@@ -289,11 +499,14 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
           criterio: 'recurso',
           titulo: recItem.titulo || recItem.nome || recItem._kind,
           cadeira,
+          curso: cursoInscrito,
           anoLetivo: extractCalendarYear(recItem.data) || anoLetivo,
           anoCurricular,
           semestre,
           docente: recItem.autor || docente,
           situacao: 'em_curso',
+          notaFinal: null,
+          isOverduePending: false,
           detalheEstado: recItem._kind,
           descricao: recItem.descricao || '',
           to: `/homeschool/sala/${salaId}?tab=${recItem._tab}`,
@@ -301,63 +514,72 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
       });
     });
 
-    // 4. Sumários reais de sessões das disciplinas inscritas
-    if (Array.isArray(livroSumarios?.sessoes) && enrolledByNorm.size > 0) {
+    // 6. Sumários reais das disciplinas do curso
+    if (Array.isArray(livroSumarios?.sessoes) && classifiedDisciplines.length > 0) {
       livroSumarios.sessoes.forEach((sessao, idx) => {
         const discNorm = normalizeText(sessao.disciplina || sessao.modulo || '');
-        const matchedMod = Array.from(enrolledByNorm.values()).find(
+        const matchedDisc = classifiedDisciplines.find(
           (m) => normalizeText(m.cadeira) === discNorm || discNorm.includes(normalizeText(m.cadeira))
         );
-        if (!matchedMod) return;
+        if (!matchedDisc) return;
         const realizada = sessao.estado === 'realizada' || Boolean(sessao.sumario);
         records.push({
           id: `sum-${sessao.id || sessao._id || idx}`,
           criterio: 'sumario',
           titulo: sessao.tema || sessao.titulo || `Sessão ${sessao.numero_sessao || idx + 1}`,
-          cadeira: matchedMod.cadeira,
-          anoLetivo: extractCalendarYear(sessao.data) || matchedMod.anoLetivo,
-          anoCurricular: matchedMod.anoCurricular,
-          semestre: sessao.semestre ? formatSemesterLabel(sessao.semestre) : matchedMod.semestre,
-          docente: sessao.docente_nome || matchedMod.docente || '',
-          situacao: realizada ? 'concluida' : 'em_curso',
+          cadeira: matchedDisc.cadeira,
+          curso: cursoInscrito,
+          anoLetivo: extractCalendarYear(sessao.data) || matchedDisc.anoLetivo,
+          anoCurricular: matchedDisc.anoCurricular,
+          semestre: sessao.semestre ? formatSemesterLabel(sessao.semestre) : matchedDisc.semestre,
+          docente: sessao.docente_nome || matchedDisc.docente || '',
+          situacao: realizada ? 'aprovado' : 'em_curso',
+          notaFinal: null,
+          isOverduePending: false,
           detalheEstado: realizada ? 'Sumário registado' : 'Sessão pendente',
           descricao: sessao.sumario || sessao.observacoes || '',
-          to: matchedMod.to ? `${matchedMod.to}?tab=matriz-sessoes` : null,
+          to: matchedDisc.to ? `${matchedDisc.to}?tab=matriz-sessoes` : null,
         });
       });
     }
 
-    // 5. Trabalhos académicos, E-Portfólio e Aprendizagem Colaborativa do próprio estudante
+    // 7. Trabalhos académicos e experiências do próprio estudante
     (portfolioItems || []).forEach((item) => {
       const est = normalizeText(item.estado || '');
       const sit =
         est === 'concluido' || est === 'aprovado' || est === 'validado'
-          ? 'concluida'
+          ? 'aprovado'
           : est === 'rejeitado'
-          ? 'reprovada'
+          ? 'reprovado'
           : 'em_curso';
       records.push({
         id: `work-${item.id || item._id}`,
         criterio: 'trabalho',
         titulo: item.titulo,
         cadeira: item.disciplina_modulo || item.tema_trabalho || '',
+        curso: item.curso || cursoInscrito,
         anoLetivo: extractCalendarYear(item.ano_letivo || item.data_realizacao || item.data_criacao) || fallbackAnoLetivo,
         anoCurricular: item.ano_curricular ? formatCurricularYearLabel(item.ano_curricular) : '',
         semestre: item.semestre ? formatSemesterLabel(item.semestre) : '',
         docente: item.orientador || '',
         situacao: sit,
+        notaFinal: null,
+        isOverduePending: false,
         detalheEstado: item.estado ? item.estado.replace(/_/g, ' ') : 'submetido',
         descricao: item.descricao || item.entidade_comunidade || '',
         to: '#e-portfolio-estudante',
       });
     });
 
-    return records;
+    return { academicRecords: records, courseDisciplines: classifiedDisciplines };
   }, [
     allEnrolledModules,
     curriculumYears,
+    dbUCs,
     courseSalas,
     cursoInscrito,
+    studentCursoNorm,
+    studentLinearSem,
     anoIngresso,
     salaContentsById,
     livroSumarios,
@@ -366,7 +588,18 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     student,
   ]);
 
-  // Opções dinâmicas estritamente baseadas nos registos reais disponíveis do estudante
+  // Classificação académica geral do estudante baseada no percurso completo
+  const overallStanding = useMemo(() => {
+    const overdueList = courseDisciplines.filter((d) => d.situacao === 'em_atraso' || d.isOverduePending);
+    const hasPendingCount = Number(student?.disciplinas_pendentes || 0) > 0 && overdueList.length === 0 && Number(studentLinearSem || 1) > 1;
+    const isRegular = overdueList.length === 0 && !hasPendingCount;
+    return {
+      isRegular,
+      overdueCount: overdueList.length || (hasPendingCount ? Number(student.disciplinas_pendentes) : 0),
+    };
+  }, [courseDisciplines, student?.disciplinas_pendentes, studentLinearSem]);
+
+  // Opções dinâmicas estritamente baseadas nos registos reais do curso do estudante
   const filterOptions = useMemo(() => {
     const yearSet = new Set();
     const currentCalYear = new Date().getFullYear();
@@ -381,23 +614,17 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     academicRecords.forEach((r) => {
       if (r.anoLetivo) yearSet.add(r.anoLetivo);
     });
-    (courseSalas || []).forEach((s) => {
-      const y = extractCalendarYear(s.ano || s.dataInicio);
-      if (y) yearSet.add(y);
-    });
     if (desempenhoData?.tutoria?.ano_lectivo) {
       const y = extractCalendarYear(desempenhoData.tutoria.ano_lectivo);
       if (y) yearSet.add(y);
     }
-    if (yearSet.size === 0) {
-      yearSet.add(String(currentCalYear));
-    }
+    if (yearSet.size === 0) yearSet.add(String(currentCalYear));
     const anosLetivos = Array.from(yearSet).sort().reverse();
 
     const curYearsSet = new Set(
       [
         ...(curriculumYears || []).map((a) => formatCurricularYearLabel(a.ano || a.titulo)),
-        ...academicRecords.map((r) => r.anoCurricular),
+        ...courseDisciplines.map((d) => d.anoCurricular),
         student?.ano_curricular ? formatCurricularYearLabel(student.ano_curricular) : '',
       ].filter(Boolean)
     );
@@ -415,7 +642,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
         ...(curriculumYears || []).flatMap((a) =>
           (a.semestres || []).map((s) => formatSemesterLabel(s.semestre || s.titulo))
         ),
-        ...academicRecords.map((r) => r.semestre),
+        ...courseDisciplines.map((d) => d.semestre),
         student?.semestre_curricular ? formatSemesterLabel(student.semestre_curricular) : '',
       ].filter(Boolean)
     );
@@ -427,39 +654,48 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
       (a, b) => (extractLeadingNum(a) || 99) - (extractLeadingNum(b) || 99)
     );
 
-    // Cadeiras dinâmicas filtradas pelo ano curricular / semestre seleccionados (ou todas do curso)
-    const scopedByPeriod = academicRecords.filter((r) => {
-      if (draftFilters.anoCurricular && r.anoCurricular && r.anoCurricular !== draftFilters.anoCurricular) {
+    // Cadeiras exclusivamente do curso inscrito (considerando ano curricular/semestre + mantendo cadeiras em atraso acessíveis)
+    const scopedDisciplines = courseDisciplines.filter((d) => {
+      if (d.situacao === 'em_atraso' || d.isOverduePending) return true;
+      if (draftFilters.anoCurricular && d.anoCurricular && d.anoCurricular !== draftFilters.anoCurricular) {
         return false;
       }
-      if (draftFilters.semestre && r.semestre && r.semestre !== draftFilters.semestre) {
+      if (draftFilters.semestre && d.semestre && d.semestre !== draftFilters.semestre) {
         return false;
       }
       return true;
     });
-    const sourceForCadeiras = scopedByPeriod.some((r) => r.cadeira) ? scopedByPeriod : academicRecords;
-    const cadeiras = Array.from(new Set(sourceForCadeiras.map((r) => r.cadeira).filter(Boolean))).sort();
+    const cadeiraSource = scopedDisciplines.length > 0 ? scopedDisciplines : courseDisciplines;
+    const cadeiras = Array.from(new Set(cadeiraSource.map((d) => d.cadeira).filter(Boolean))).sort();
 
     const docentes = Array.from(new Set(academicRecords.map((r) => r.docente).filter(Boolean))).sort();
-
-    // Apenas estados realmente suportados pelos registos do estudante
-    const situacaoOrder = ['em_curso', 'concluida', 'aprovada', 'reprovada', 'em_atraso', 'nao_realizada'];
-    const presentSituacoes = new Set(academicRecords.map((r) => r.situacao).filter(Boolean));
-    const situacoes = situacaoOrder.filter((s) => presentSituacoes.has(s));
-
     const presentCriterios = Array.from(new Set(academicRecords.map((r) => r.criterio).filter(Boolean)));
+
+    const presentSituacoes = new Set(academicRecords.map((r) => r.situacao));
+    const situacoes = [];
+    if (overallStanding.isRegular) situacoes.push('regular');
+    if (overallStanding.overdueCount > 0 || presentSituacoes.has('em_atraso')) situacoes.push('em_atraso');
+    if (presentSituacoes.has('em_curso')) situacoes.push('em_curso');
+    if (presentSituacoes.has('aprovado')) situacoes.push('aprovado');
+    if (presentSituacoes.has('reprovado')) situacoes.push('reprovado');
+    // Garantir opções aplicáveis quando há registos académicos do curso
+    if (!overallStanding.isRegular && !situacoes.includes('regular')) {
+      situacoes.unshift('regular');
+    }
+    if (!situacoes.includes('em_atraso')) situacoes.push('em_atraso');
 
     return { anosLetivos, anosCurriculares, semestres, cadeiras, docentes, situacoes, presentCriterios };
   }, [
     academicRecords,
+    courseDisciplines,
     curriculumYears,
-    courseSalas,
     totalAnosAcademicos,
     anoIngresso,
     student?.data_registo,
     student?.ano_curricular,
     student?.semestre_curricular,
     desempenhoData?.tutoria?.ano_lectivo,
+    overallStanding,
     draftFilters.anoCurricular,
     draftFilters.semestre,
   ]);
@@ -472,22 +708,36 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
       if (appliedFilters.anoLetivo && rec.anoLetivo !== appliedFilters.anoLetivo) return false;
       if (appliedFilters.anoCurricular && rec.anoCurricular !== appliedFilters.anoCurricular) return false;
       if (appliedFilters.semestre && rec.semestre !== appliedFilters.semestre) return false;
-      if (appliedFilters.situacao !== 'todas' && rec.situacao !== appliedFilters.situacao) return false;
       if (appliedFilters.criterio !== 'todos' && rec.criterio !== appliedFilters.criterio) return false;
       if (appliedFilters.docente && rec.docente !== appliedFilters.docente) return false;
+
+      if (appliedFilters.situacao !== 'todas') {
+        if (appliedFilters.situacao === 'regular') {
+          // Estudante com cadeiras em atraso não é classificado como totalmente regular
+          if (!overallStanding.isRegular) return false;
+          if (rec.situacao !== 'em_curso' && rec.situacao !== 'aprovado') return false;
+        } else if (appliedFilters.situacao === 'em_atraso') {
+          if (rec.situacao !== 'em_atraso' && !rec.isOverduePending) return false;
+        } else if (rec.situacao !== appliedFilters.situacao) {
+          return false;
+        }
+      }
+
       if (cadeiraNorm) {
         const cMatch = normalizeText(rec.cadeira);
         if (!cMatch.includes(cadeiraNorm)) return false;
       }
+
       if (kw) {
         const blob = normalizeText(
-          `${rec.titulo} ${rec.cadeira} ${rec.codigo || ''} ${rec.docente} ${rec.descricao} ${rec.detalheEstado}`
+          `${rec.titulo} ${rec.cadeira} ${rec.curso || ''} ${rec.codigo || ''} ${rec.docente} ${rec.descricao} ${rec.detalheEstado}`
         );
         if (!blob.includes(kw)) return false;
       }
+
       return true;
     });
-  }, [academicRecords, appliedFilters]);
+  }, [academicRecords, appliedFilters, overallStanding.isRegular]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -507,8 +757,6 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
     setAppliedFilters(next);
     setHasSearched(true);
   };
-
-  const hasOverdueRecords = filterOptions.situacoes.includes('em_atraso');
 
   return (
     <section
@@ -534,25 +782,46 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
         }}
       >
         <div>
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              fontSize: '0.73rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.06em',
-              color: '#0055a4',
-              background: '#eff6ff',
-              border: '1px solid #bfdbfe',
-              padding: '0.22rem 0.65rem',
-              borderRadius: '999px',
-              marginBottom: '0.4rem',
-            }}
-          >
-            🔎 Pesquisa Académica Inteligente
-          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                fontSize: '0.73rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.06em',
+                color: '#0055a4',
+                background: '#eff6ff',
+                border: '1px solid #bfdbfe',
+                padding: '0.22rem 0.65rem',
+                borderRadius: '999px',
+              }}
+            >
+              🔎 Pesquisa Académica Inteligente
+            </span>
+            {cursoInscrito && (
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  fontSize: '0.73rem',
+                  fontWeight: 700,
+                  color: overallStanding.isRegular ? '#065f46' : '#92400e',
+                  background: overallStanding.isRegular ? '#d1fae5' : '#fef3c7',
+                  border: `1px solid ${overallStanding.isRegular ? '#6ee7b7' : '#fde68a'}`,
+                  padding: '0.22rem 0.65rem',
+                  borderRadius: '999px',
+                }}
+              >
+                {overallStanding.isRegular
+                  ? '✓ Situação Geral: Regular'
+                  : `⚠️ Situação Geral: ${overallStanding.overdueCount} disciplina(s) em atraso`}
+              </span>
+            )}
+          </div>
           <h2
             id="pesquisa-academica-heading"
             style={{ fontSize: '1.22rem', fontWeight: 800, color: '#0f172a', margin: 0 }}
@@ -580,14 +849,14 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               📅 Semestre Actual
             </button>
           )}
-          {hasOverdueRecords && (
+          {overallStanding.overdueCount > 0 && (
             <button
               type="button"
               className="btn btn-warning btn-sm"
               style={{ fontSize: '0.76rem', padding: '0.35rem 0.7rem' }}
               onClick={() => applyQuickPreset({ situacao: 'em_atraso' })}
             >
-              ⚠️ Cadeiras em Atraso
+              ⚠️ Ver Cadeiras em Atraso ({overallStanding.overdueCount})
             </button>
           )}
         </div>
@@ -603,7 +872,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
           }}
         >
           {/* Palavra-chave */}
-          <div style={{ gridColumn: 'span 1' }}>
+          <div>
             <label htmlFor="acad-kw" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
               Palavra-chave
             </label>
@@ -693,7 +962,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </select>
           </div>
 
-          {/* D. Cadeira / Disciplina (Dropdown Dinâmico) */}
+          {/* D. Cadeira / Disciplina (Exclusivamente do curso inscrito) */}
           <div>
             <label htmlFor="acad-cadeira" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
               Cadeira / Disciplina
@@ -709,7 +978,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
               }}
               style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
             >
-              <option value="">Todas as cadeiras</option>
+              <option value="">Todas as cadeiras do curso</option>
               {filterOptions.cadeiras.map((c) => (
                 <option key={c} value={c}>
                   {c}
@@ -718,7 +987,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </select>
           </div>
 
-          {/* E. Situação da Cadeira */}
+          {/* E. Situação Académica */}
           <div>
             <label htmlFor="acad-situacao" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
               Situação Académica
@@ -743,8 +1012,8 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </select>
           </div>
 
-          {/* F. Outros critérios: Tipo */}
-          {filterOptions.presentCriterios.length > 0 && (
+          {/* F. Tipo de Registo */}
+          {filterOptions.presentCriterios.length > 1 && (
             <div>
               <label htmlFor="acad-criterio" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
                 Tipo de Registo
@@ -753,7 +1022,11 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
                 id="acad-criterio"
                 className="form-select"
                 value={draftFilters.criterio}
-                onChange={(e) => setDraftFilters((f) => ({ ...f, criterio: e.target.value }))}
+                onChange={(e) => {
+                  const next = { ...draftFilters, criterio: e.target.value };
+                  setDraftFilters(next);
+                  if (hasSearched) setAppliedFilters(next);
+                }}
                 style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
               >
                 <option value="todos">Todos os critérios</option>
@@ -766,7 +1039,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </div>
           )}
 
-          {/* F. Outros critérios: Docente */}
+          {/* F. Docente */}
           {filterOptions.docentes.length > 0 && (
             <div>
               <label htmlFor="acad-docente" style={{ display: 'block', fontSize: '0.73rem', fontWeight: 700, color: '#475569', marginBottom: '0.25rem' }}>
@@ -776,7 +1049,11 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
                 id="acad-docente"
                 className="form-select"
                 value={draftFilters.docente}
-                onChange={(e) => setDraftFilters((f) => ({ ...f, docente: e.target.value }))}
+                onChange={(e) => {
+                  const next = { ...draftFilters, docente: e.target.value };
+                  setDraftFilters(next);
+                  if (hasSearched) setAppliedFilters(next);
+                }}
                 style={{ padding: '0.48rem 0.7rem', fontSize: '0.85rem' }}
               >
                 <option value="">Todos os docentes</option>
@@ -832,13 +1109,15 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
             </div>
           ) : filteredResults.length === 0 ? (
             <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '10px', padding: '1rem', fontSize: '0.86rem', color: '#64748b' }}>
-              Não foram encontrados resultados para os critérios seleccionados. Experimente limpar ou ajustar os filtros acima.
+              {appliedFilters.situacao === 'regular' && !overallStanding.isRegular
+                ? `O seu percurso académico regista ${overallStanding.overdueCount} disciplina(s) em atraso ou pendente(s) de períodos anteriores, não se encontrando em situação totalmente Regular.`
+                : 'Não foram encontradas disciplinas ou registos académicos para os critérios seleccionados.'}
             </div>
           ) : (
             <div
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))',
                 gap: '0.85rem',
               }}
             >
@@ -851,7 +1130,7 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
                       background: '#f8fafc',
                       border: '1px solid #e2e8f0',
                       borderRadius: '10px',
-                      padding: '0.9rem 1rem',
+                      padding: '0.95rem 1.05rem',
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'space-between',
@@ -877,20 +1156,37 @@ export default function AcademicSearchFilter({ studentContext = {}, portfolioIte
                           {badge.label}
                         </span>
                       </div>
-                      <div style={{ fontSize: '0.94rem', fontWeight: 700, color: '#0f172a' }}>{rec.titulo}</div>
+
+                      <div style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0f172a' }}>{rec.titulo}</div>
+
+                      {rec.curso && (
+                        <div style={{ fontSize: '0.76rem', color: '#0055a4', fontWeight: 600, marginTop: '0.15rem' }}>
+                          🎓 {rec.curso}
+                        </div>
+                      )}
+
                       {rec.cadeira && rec.cadeira !== rec.titulo && (
                         <div style={{ fontSize: '0.78rem', color: '#334155', marginTop: '0.15rem' }}>
                           📘 {rec.cadeira}
                         </div>
                       )}
+
                       <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.2rem' }}>
-                        {[rec.anoLetivo, rec.anoCurricular, rec.semestre].filter(Boolean).join(' · ') || 'Período institucional'}
+                        {[rec.anoCurricular, rec.semestre, rec.anoLetivo ? `Ano Letivo ${rec.anoLetivo}` : ''].filter(Boolean).join(' · ') || 'Período institucional'}
                       </div>
-                      {rec.docente && (
-                        <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.15rem' }}>
-                          👨‍🏫 {rec.docente}
+
+                      {rec.notaFinal !== null && rec.notaFinal !== undefined && (
+                        <div style={{ fontSize: '0.78rem', fontWeight: 700, color: rec.notaFinal >= 10 ? '#065f46' : '#991b1b', marginTop: '0.2rem' }}>
+                          📊 Nota Final: {rec.notaFinal} valores
                         </div>
                       )}
+
+                      {rec.docente && (
+                        <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.15rem' }}>
+                          👨‍🏫 Docente: {rec.docente}
+                        </div>
+                      )}
+
                       {rec.descricao && (
                         <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '0.25rem', lineHeight: 1.4 }}>
                           {rec.descricao.length > 110 ? `${rec.descricao.slice(0, 110)}...` : rec.descricao}

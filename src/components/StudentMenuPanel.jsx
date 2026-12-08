@@ -379,11 +379,12 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
       const normKey = normalizeCourseName(label) || String(g.id || g._id);
       const matchedSala = findMatchingSala(label, g.codigo);
 
-      byKey.set(normKey, {
+        byKey.set(normKey, {
         key: normKey,
         groupId: g.id || g._id,
         salaId: matchedSala ? (matchedSala.id || matchedSala._id) : null,
         nome: g.modulo || g.disciplina || g.nome,
+        curso: matchedSala?.curso || g.curso || '',
         codigo: matchedSala?.codigo || g.codigo || '',
         ano: matchedSala?.ano || g.ano || student?.ano_curricular || '',
         semestre: matchedSala?.semestre || g.semestre || student?.semestre_curricular || '',
@@ -412,6 +413,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
             groupId: null,
             salaId: s.id || s._id,
             nome: label,
+            curso: s.curso || '',
             codigo: s.codigo || '',
             ano: s.ano || student?.ano_curricular || '',
             semestre: s.semestre || student?.semestre_curricular || '',
@@ -554,6 +556,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
       totalAnosAcademicos,
       anoIngresso,
       curriculumYears,
+      dbUCs,
       courseSalas,
       allEnrolledModules,
       activeModules: enrolledModules,
@@ -575,6 +578,7 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     totalAnosAcademicos,
     anoIngresso,
     curriculumYears,
+    dbUCs,
     courseSalas,
     allEnrolledModules,
     enrolledModules,
