@@ -143,7 +143,11 @@ class ApiClient {
           localStorage.removeItem('ispotec_current_user');
         }
 
-        const error = new Error(data.mensagem || 'Não foi possível concluir a operação.');
+        const friendlyMsg =
+          response.status === 413
+            ? 'O ficheiro excede o tamanho máximo suportado pelo servidor web (recomendado até 4 MB).'
+            : data.mensagem || 'Não foi possível concluir a operação.';
+        const error = new Error(friendlyMsg);
         error.status = response.status;
         error.data = data;
         throw error;
