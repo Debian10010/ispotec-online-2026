@@ -1,11 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useInstitution } from '../../context/InstitutionContext';
 import { userService } from '../../services/userService';
 import { groupService } from '../../services/groupService';
 import { postService } from '../../services/postService';
+import { portfolioService } from '../../services/portfolioService';
+import AcademicSearchFilter from '../../components/AcademicSearchFilter';
 import StudentMenuPanel from '../../components/StudentMenuPanel';
+import CollaborativeLearningPanel from '../../components/CollaborativeLearningPanel';
 import StudentEPortfolioPanel from '../../components/StudentEPortfolioPanel';
 
 export default function Dashboard() {
@@ -27,8 +30,22 @@ export default function Dashboard() {
     hasActiveEnrollment: false,
   });
   const [selectedResourceSalaId, setSelectedResourceSalaId] = useState('');
+  const [studentPortfolioItems, setStudentPortfolioItems] = useState([]);
+  const [portfolioRefreshKey, setPortfolioRefreshKey] = useState(0);
   const [recentPosts, setRecentPosts] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const loadStudentPortfolioItems = useCallback(async () => {
+    const uid = user?.id || user?._id;
+    if (!uid || !isEstudante) return;
+    const list = await portfolioService.getByUserId(uid);
+    setStudentPortfolioItems(Array.isArray(list) ? list : []);
+    setPortfolioRefreshKey((k) => k + 1);
+  }, [user?.id, user?._id, isEstudante]);
+
+  useEffect(() => {
+    loadStudentPortfolioItems();
+  }, [loadStudentPortfolioItems]);
 
   useEffect(() => {
     async function loadDashboardData() {
@@ -228,6 +245,16 @@ export default function Dashboard() {
           </Link>
         </div>
       </div>
+
+      {/* ========================================================
+          1B. PESQUISA ACADÉMICA (IMEDIATAMENTE APÓS CABEÇALHO DO ESTUDANTE)
+          ======================================================== */}
+      {Boolean(user && isEstudante) && (
+        <AcademicSearchFilter
+          studentContext={studentContext}
+          portfolioItems={studentPortfolioItems}
+        />
+      )}
 
       {/* ========================================================
           PENDING ACTIONS (WHERE APPLICABLE - ADMIN ONLY)
@@ -587,12 +614,24 @@ export default function Dashboard() {
               </div>
             </section>
 
+            {/* 5. APRENDIZAGEM COLABORATIVA (Trabalho em Grupo, Estágios, Feiras, Seminários) */}
+            <CollaborativeLearningPanel
+              user={user}
+              enrolledModules={studentContext.activeModules}
+              activeSemesterLabel={studentContext.activeSemesterLabel}
+              activeYearLabel={studentContext.activeYearLabel}
+              portfolioItems={studentPortfolioItems}
+              onActivitiesChange={loadStudentPortfolioItems}
+            />
+
             {/* C. E-PORTFÓLIO DIGITAL + PERFIL ACADÉMICO (CV) */}
             <StudentEPortfolioPanel
               user={user}
               enrolledModules={studentContext.activeModules}
               activeSemesterLabel={studentContext.activeSemesterLabel}
               activeYearLabel={studentContext.activeYearLabel}
+              refreshTrigger={portfolioRefreshKey}
+              onPortfolioChanged={loadStudentPortfolioItems}
             />
           </>
         );

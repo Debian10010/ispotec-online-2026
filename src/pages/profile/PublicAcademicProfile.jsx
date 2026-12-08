@@ -52,6 +52,9 @@ export default function PublicAcademicProfile() {
   const id = cv.identificacao || {};
   const pesquisa = cv.producao_cientifica?.aprovados || [];
   const extensao = cv.extensao_academica?.aprovados || [];
+  const praticas = cv.experiencias_praticas?.validados || [];
+  const colaborativas = cv.experiencias_colaborativas?.validados || [];
+  const cientifica = cv.participacao_cientifica?.validados || [];
   const certs = cv.formacao?.certificacoes || [];
 
   return (
@@ -119,6 +122,19 @@ export default function PublicAcademicProfile() {
             </ul>
           )}
         </section>
+
+        {(praticas.length > 0 || colaborativas.length > 0 || cientifica.length > 0) && (
+          <section style={{ marginBottom: '1.5rem' }}>
+            <h3 style={{ fontSize: '1rem', color: '#003366', marginBottom: '0.5rem' }}>🌱 Aprendizagem Colaborativa &amp; Experiências Validadas</h3>
+            <ul style={{ paddingLeft: '1.2rem', color: '#334155', fontSize: '0.9rem' }}>
+              {[...praticas, ...colaborativas, ...cientifica].map((item) => (
+                <li key={item.id} style={{ marginBottom: '0.4rem' }}>
+                  <strong>{item.titulo}</strong> {item.entidade_comunidade ? `— ${item.entidade_comunidade}` : ''} {item.periodo_realizacao || item.data_realizacao ? `(${item.periodo_realizacao || item.data_realizacao})` : ''}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section style={{ marginBottom: '1.5rem' }}>
           <h3 style={{ fontSize: '1rem', color: '#003366', marginBottom: '0.5rem' }}>🎖️ Certificações &amp; Microcredenciais ({certs.length})</h3>

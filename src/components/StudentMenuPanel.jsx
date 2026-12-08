@@ -528,11 +528,15 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
     return isIfoptec ? null : 'sala-ti-pw-2026a';
   }, [enrolledModules, allSalas, isIfoptec, cursoInscrito, activeAnoNum, activeSemNum]);
 
-  // Propagate active semester context cleanly to Dashboard parent (Recursos Didáticos & E-Portfólio)
+  // Propagate active semester & full real academic context cleanly to Dashboard parent
   useEffect(() => {
     if (typeof onAcademicContextChange !== 'function') return;
     const primarySala = enrolledModules.find((m) => m.salaId) || null;
     onAcademicContextChange({
+      student,
+      cursoInscrito,
+      curriculumYears,
+      allEnrolledModules,
       activeModules: enrolledModules,
       primarySalaId: primarySala?.salaId || null,
       defaultSalaId,
@@ -541,15 +545,26 @@ export default function StudentMenuPanel({ user, myGroups = [], loadingGroups = 
       activeYearLabel: student?.ano_curricular || primarySala?.ano || '',
       hasActiveEnrollment,
       salaContentsById,
+      livroSumarios,
+      desempenhoData,
+      loadingContext: loadingAcademic || loadingGroups,
     });
   }, [
     onAcademicContextChange,
+    student,
+    cursoInscrito,
+    curriculumYears,
+    allEnrolledModules,
     enrolledModules,
     defaultSalaId,
     student?.semestre_curricular,
     student?.ano_curricular,
     hasActiveEnrollment,
     salaContentsById,
+    livroSumarios,
+    desempenhoData,
+    loadingAcademic,
+    loadingGroups,
   ]);
 
   // Real active-semester metrics (docentes, sumários, materiais, avaliações, notas)

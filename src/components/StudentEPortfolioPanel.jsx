@@ -3,7 +3,9 @@ import { portfolioService } from '../services/portfolioService';
 import { getFileUrl } from '../services/api';
 
 const STATE_BADGES = {
+  em_elaboracao: { label: 'Em elaboração', bg: '#f1f5f9', color: '#475569', border: '#cbd5e1' },
   submetido: { label: 'Submetido', bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' },
+  validado: { label: 'Validado', bg: '#d1fae5', color: '#065f46', border: '#6ee7b7' },
   em_revisao: { label: 'Em Revisão', bg: '#fef3c7', color: '#92400e', border: '#fde68a' },
   aprovado: { label: 'Aprovado', bg: '#d1fae5', color: '#065f46', border: '#6ee7b7' },
   concluido: { label: 'Concluído', bg: '#dcfce7', color: '#166534', border: '#86efac' },
@@ -12,6 +14,7 @@ const STATE_BADGES = {
 
 const RESEARCH_CATS = new Set(['trabalho_investigativo', 'artigo', 'projectos', 'projeto']);
 const EXTENSION_CATS = new Set(['trabalho_extensao']);
+const COLLAB_CATS = new Set(['trabalho_grupo', 'estagio_campo', 'estagio_pratico', 'feira', 'seminario_jornada']);
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
 function getStateBadge(estado) {
@@ -35,6 +38,8 @@ export default function StudentEPortfolioPanel({
   activeSemesterLabel = '',
   activeYearLabel = '',
   compactHeader = false,
+  refreshTrigger = 0,
+  onPortfolioChanged,
 }) {
   const [subTab, setSubTab] = useState('investigativos'); // 'investigativos' | 'extensao' | 'perfil-academico' | 'outros'
   const [items, setItems] = useState([]);
@@ -89,7 +94,7 @@ export default function StudentEPortfolioPanel({
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+  }, [loadAll, refreshTrigger]);
 
   const researchItems = useMemo(
     () => items.filter((i) => RESEARCH_CATS.has(String(i.categoria || '').toLowerCase())),
@@ -105,7 +110,7 @@ export default function StudentEPortfolioPanel({
     () =>
       items.filter((i) => {
         const c = String(i.categoria || '').toLowerCase();
-        return !RESEARCH_CATS.has(c) && !EXTENSION_CATS.has(c);
+        return !RESEARCH_CATS.has(c) && !EXTENSION_CATS.has(c) && !COLLAB_CATS.has(c);
       }),
     [items]
   );
@@ -169,6 +174,7 @@ export default function StudentEPortfolioPanel({
       setFormModal(null);
       setFicheiro(null);
       await loadAll();
+      onPortfolioChanged?.();
     } catch (err) {
       notify(err?.message || 'Não foi possível guardar o registo.', 'erro');
     } finally {
@@ -182,6 +188,7 @@ export default function StudentEPortfolioPanel({
     if (ok) {
       notify('Item removido do E-Portfólio.');
       await loadAll();
+      onPortfolioChanged?.();
     } else {
       notify('Erro ao eliminar item.', 'erro');
     }
@@ -192,6 +199,7 @@ export default function StudentEPortfolioPanel({
       await portfolioService.updateItem(item.id || item._id, { estado: newState });
       notify(`Estado actualizado para "${STATE_BADGES[newState]?.label || newState}".`);
       await loadAll();
+      onPortfolioChanged?.();
     } catch (err) {
       notify(err?.message || 'Erro ao validar trabalho.', 'erro');
     }
@@ -787,6 +795,58 @@ export default function StudentEPortfolioPanel({
               </div>
             )}
           </div>
+
+          {/* D2. APRENDIZAGEM COLABORATIVA INTEGRADA AO CV (Práticas, Colaborativas, Participação Científica) */}
+          {[
+            {
+              key: 'praticas',
+              title: '🛠️ Experiências Práticas (Estágios de Campo & Práticos)',
+              emptyMsg: 'Sem estágios de campo ou práticos validados no CV.',
+              pendingLabel: 'estágio(s)/actividade(s) em elaboração ou a aguardar validação institucional.',
+              validados: cv?.experiencias_praticas?.validados || [],
+              pendentes: cv?.experiencias_praticas?.registados_pendentes || [],
+            },
+            {
+              key: 'colaborativas',
+              title: '👥 Experiências Colaborativas (Trabalhos em Grupo)',
+              emptyMsg: 'Sem trabalhos em grupo validados no CV.',
+              pendingLabel: 'trabalho(s) colaborativo(s) registado(s)/submetido(s) sem certificação institucional.',
+              validados: cv?.experiencias_colaborativas?.validados || [],
+              pendentes: cv?.experiencias_colaborativas?.registados_pendentes || [],
+            },
+            {
+              key: 'cientifica',
+              title: '🎤 Participação Científica (Feiras, Seminários & Jornadas)',
+              emptyMsg: 'Sem participações científicas validadas no CV.',
+              pendingLabel: 'participação(ões) científica(s) registada(s)/submetida(s) a aguardar validação.',
+              validados: cv?.participacao_cientifica?.validados || [],
+              pendentes: cv?.participacao_cientifica?.registados_pendentes || [],
+            },
+          ].map((sec) => (
+            <div key={sec.key} className="cv-section-card">
+              <h4 style={{ margin: '0 0 0.5rem', fontSize: '0.96rem', color: '#0f172a' }}>{sec.title}</h4>
+              {sec.validados.length === 0 ? (
+                <div style={{ fontSize: '0.82rem', color: '#64748b' }}>{sec.emptyMsg}</div>
+              ) : (
+                <ul style={{ margin: '0 0 0.5rem', paddingLeft: '1.2rem', fontSize: '0.84rem', color: '#334155' }}>
+                  {sec.validados.map((item) => (
+                    <li key={item.id}>
+                      <strong>{item.titulo}</strong>
+                      {item.entidade_comunidade ? ` · ${item.entidade_comunidade}` : ''}
+                      {item.periodo_realizacao || item.data_realizacao ? ` (${item.periodo_realizacao || item.data_realizacao})` : ''} —{' '}
+                      <span style={{ color: '#065f46', fontWeight: 700 }}>{STATE_BADGES[item.estado]?.label || item.estado}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {sec.pendentes.length > 0 && (
+                <div style={{ fontSize: '0.78rem', color: '#92400e', background: '#fef3c7', padding: '0.45rem 0.65rem', borderRadius: '6px', marginTop: '0.35rem' }}>
+                  ⏳ {sec.pendentes.length} {sec.pendingLabel}{' '}
+                  ({sec.pendentes.map((p) => `${p.titulo} [${STATE_BADGES[p.estado]?.label || p.estado}]`).join('; ')})
+                </div>
+              )}
+            </div>
+          ))}
 
           {/* E. COMPETÊNCIAS & F. EXPERIÊNCIA / PARTICIPAÇÃO */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.9rem' }}>
