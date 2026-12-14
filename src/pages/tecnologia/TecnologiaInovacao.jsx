@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { tecnologiaInovacaoService } from '../../services/tecnologiaInovacaoService';
 import { getFileUrl } from '../../services/api';
 import AttachmentDisplay, { isImageUrl } from '../../components/AttachmentDisplay';
+import { useLightbox } from '../../context/LightboxContext';
 
 // Helper to extract and normalize all images of an item without duplicates
 function getItemImages(item) {
@@ -65,6 +66,9 @@ function TecGallery({ images, onOpenLightbox }) {
     <div style={{ marginTop: '0.9rem', marginBottom: '0.9rem' }}>
       {/* Main Image Viewport */}
       <div
+        data-reveal="clip-reveal"
+        data-reveal-managed="global"
+        data-reveal-once="true"
         style={{
           position: 'relative',
           borderRadius: '12px',
@@ -74,7 +78,7 @@ function TecGallery({ images, onOpenLightbox }) {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          cursor: 'pointer',
+          cursor: 'zoom-in',
           border: '1px solid #1e293b',
           boxShadow: '0 4px 14px rgba(0,0,0,0.08)',
         }}
@@ -254,188 +258,6 @@ function TecGallery({ images, onOpenLightbox }) {
   );
 }
 
-/**
- * Lightbox modal for enlarged HD view without cuts,
- * keyboard controls (Esc, Left, Right) and responsive layout.
- */
-function TecLightbox({ lightboxData, onClose, onPrev, onNext }) {
-  useEffect(() => {
-    if (!lightboxData) return;
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowLeft' && lightboxData.images.length > 1) {
-        onPrev();
-      } else if (e.key === 'ArrowRight' && lightboxData.images.length > 1) {
-        onNext();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [lightboxData, onClose, onPrev, onNext]);
-
-  if (!lightboxData) return null;
-  const { images, index } = lightboxData;
-  const currentImg = images[index] || images[0];
-  const fullUrl = getFileUrl(currentImg.url);
-
-  return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.94)',
-        backdropFilter: 'blur(8px)',
-        zIndex: 9999,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-      }}
-      onClick={onClose}
-    >
-      {/* Top Header */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '16px',
-          left: '20px',
-          right: '20px',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          color: '#fff',
-          zIndex: 10,
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <span style={{ fontSize: '0.9rem', color: '#cbd5e1', fontWeight: 600 }}>
-          {images.length > 1 ? `Fotografia ${index + 1} de ${images.length}` : 'Visualização da Fotografia'}
-        </span>
-        <button
-          type="button"
-          onClick={onClose}
-          style={{
-            background: 'rgba(255, 255, 255, 0.15)',
-            border: 'none',
-            color: '#fff',
-            fontSize: '1.2rem',
-            width: '38px',
-            height: '38px',
-            borderRadius: '50%',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            transition: 'background 0.2s',
-          }}
-          title="Fechar (Esc)"
-        >
-          ✕
-        </button>
-      </div>
-
-      {/* Main Image */}
-      <div
-        style={{
-          position: 'relative',
-          maxWidth: '92vw',
-          maxHeight: '84vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <img
-          src={fullUrl}
-          alt={currentImg.legenda || 'Fotografia em ecrã inteiro'}
-          style={{
-            maxWidth: '92vw',
-            maxHeight: '82vh',
-            objectFit: 'contain',
-            borderRadius: '8px',
-            boxShadow: '0 10px 40px rgba(0,0,0,0.6)',
-            display: 'block',
-          }}
-        />
-
-        {images.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={onPrev}
-              style={{
-                position: 'fixed',
-                left: '20px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'rgba(255, 255, 255, 0.2)',
-                color: '#fff',
-                border: 'none',
-                width: '46px',
-                height: '46px',
-                borderRadius: '50%',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.25rem',
-                backdropFilter: 'blur(4px)',
-                zIndex: 10,
-              }}
-              title="Anterior (Seta Esquerda)"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onClick={onNext}
-              style={{
-                position: 'fixed',
-                right: '20px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                background: 'rgba(255, 255, 255, 0.2)',
-                color: '#fff',
-                border: 'none',
-                width: '46px',
-                height: '46px',
-                borderRadius: '50%',
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '1.25rem',
-                backdropFilter: 'blur(4px)',
-                zIndex: 10,
-              }}
-              title="Seguinte (Seta Direita)"
-            >
-              ▶
-            </button>
-          </>
-        )}
-      </div>
-
-      {currentImg.legenda && (
-        <div
-          style={{
-            marginTop: '1rem',
-            color: '#e2e8f0',
-            fontSize: '0.9rem',
-            maxWidth: '800px',
-            textAlign: 'center',
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          {currentImg.legenda}
-        </div>
-      )}
-    </div>
-  );
-}
-
 const SECTIONS = [
   { key: 'projectos_tecnologicos', label: 'Projectos Tecnológicos', icon: '💻', desc: 'Iniciativas tecnológicas, investigação aplicada e desenvolvimento de software/hardware.' },
   { key: 'laboratorio_inovacao', label: 'Laboratório de Inovação', icon: '🔬', desc: 'Espaço prático para prototipagem rápida, experimentação e demonstrações.' },
@@ -496,27 +318,10 @@ export default function TecnologiaInovacao() {
   const [selectedNewImages, setSelectedNewImages] = useState([]);
   const [newImagePreviews, setNewImagePreviews] = useState([]);
   const [uploadStatus, setUploadStatus] = useState('');
-  const [lightboxData, setLightboxData] = useState(null);
+  const { openLightbox } = useLightbox();
 
   const handleOpenLightbox = (images, index) => {
-    setLightboxData({ images, index });
-  };
-  const handleCloseLightbox = () => {
-    setLightboxData(null);
-  };
-  const handlePrevLightbox = () => {
-    setLightboxData((prev) => {
-      if (!prev || !prev.images.length) return null;
-      const newIdx = prev.index > 0 ? prev.index - 1 : prev.images.length - 1;
-      return { ...prev, index: newIdx };
-    });
-  };
-  const handleNextLightbox = () => {
-    setLightboxData((prev) => {
-      if (!prev || !prev.images.length) return null;
-      const newIdx = prev.index < prev.images.length - 1 ? prev.index + 1 : 0;
-      return { ...prev, index: newIdx };
-    });
+    openLightbox(images, index);
   };
 
   const loadData = async () => {
@@ -1536,13 +1341,6 @@ export default function TecnologiaInovacao() {
         </div>
       )}
 
-      {/* Lightbox / Modal de Ampliação de Fotografias */}
-      <TecLightbox
-        lightboxData={lightboxData}
-        onClose={handleCloseLightbox}
-        onPrev={handlePrevLightbox}
-        onNext={handleNextLightbox}
-      />
     </div>
   );
 }

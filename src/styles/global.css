@@ -81,8 +81,7 @@ body {
 }
 
 .whatsapp-fixed:hover {
-    transform: scale(1.1);
-    box-shadow: 0 6px 16px rgba(37, 211, 102, 0.4);
+    box-shadow: 0 8px 20px rgba(37, 211, 102, 0.44);
     color: white;
 }
 

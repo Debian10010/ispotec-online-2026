@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useInstitution } from '../context/InstitutionContext';
 import { notificationService } from '../services/notificationService';
+import { AnimatedDropdown, MagneticButton } from './MotionPrimitives';
 
 export default function Header({
   isSidebarCollapsed,
@@ -16,11 +17,30 @@ export default function Header({
   const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [isScrolled, setIsScrolled] = useState(false);
 
-  const dropdownRef = useRef(null);
-  const notifRef = useRef(null);
   const location = useLocation();
   const navigate = useNavigate();
+
+  // Glassmorphism depth change on scroll (passive + rAF)
+  useEffect(() => {
+    let rafId = null;
+    const onScroll = () => {
+      if (rafId !== null) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = null;
+        const scrolled = (window.scrollY || document.documentElement.scrollTop || 0) > 14;
+        setIsScrolled((prev) => (prev !== scrolled ? scrolled : prev));
+      });
+    };
+
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      if (rafId !== null) cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+    };
+  }, []);
 
   // Load notifications
   const loadNotifications = async () => {
@@ -40,19 +60,11 @@ export default function Header({
     }
   }, [isAuthenticated]);
 
-  // Close dropdowns on outside click
+  // Close open dropdowns on navigation
   useEffect(() => {
-    function handleClickOutside(event) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setUserDropdownOpen(false);
-      }
-      if (notifRef.current && !notifRef.current.contains(event.target)) {
-        setNotifDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    setUserDropdownOpen(false);
+    setNotifDropdownOpen(false);
+  }, [location.pathname]);
 
   const handleLogout = (e) => {
     e.preventDefault();
@@ -136,28 +148,29 @@ export default function Header({
   const roleLabel = roleType.charAt(0).toUpperCase() + roleType.slice(1);
 
   return (
-    <header className="app-header">
+    <header className={`app-header ${isScrolled ? 'is-scrolled' : ''}`.trim()}>
       <style>{`
         .notif-wrapper {
           position: relative;
         }
         .notif-bell-btn {
-          background: rgba(255, 255, 255, 0.12);
-          border: 1px solid rgba(255, 255, 255, 0.2);
-          color: white;
+          background: #f8fafc;
+          border: 1px solid #cbd5e1;
+          color: #0f172a;
           width: 36px;
           height: 36px;
           border-radius: 8px;
           display: flex;
           align-items: center;
           justify-content: center;
-          font-size: 1.1rem;
+          font-size: 1.08rem;
           cursor: pointer;
           position: relative;
           transition: all 0.2s;
         }
         .notif-bell-btn:hover {
-          background: rgba(255, 255, 255, 0.25);
+          background: #eff6ff;
+          border-color: #93c5fd;
           transform: translateY(-1px);
         }
         .notif-badge-pill {
@@ -291,45 +304,68 @@ export default function Header({
       {/* Right side: Quick actions & User menu */}
       <div className="header-right">
         {/* Quick Official Contacts Button */}
-        <button
+        <MagneticButton
+          as="button"
           type="button"
           className="header-contact-btn"
           onClick={onOpenContacts}
           title={`Contactos Oficiais ${institution.shortName}: ${institution.contacts.phones.join(' | ')}`}
+          strength={0.22}
+          maxOffset={6}
+          scale={1.03}
         >
-          <span>📞</span>
+          <span className="header-btn-icon">📞</span>
           <span>Contactos</span>
-        </button>
+        </MagneticButton>
 
         {isAuthenticated ? (
           <>
             {/* Quick Chat Link */}
-            <Link
+            <MagneticButton
+              as={Link}
               to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
               className="header-chat-btn"
               title="Aceder ao Chat Room em tempo real"
+              strength={0.22}
+              maxOffset={6}
+              scale={1.03}
             >
-              <span>💬</span>
+              <span className="header-btn-icon">💬</span>
               <span>Chat Room</span>
-            </Link>
+            </MagneticButton>
 
             {/* Notification Bell Dropdown */}
-            <div className="notif-wrapper" ref={notifRef}>
-              <button
-                type="button"
-                className="notif-bell-btn"
-                onClick={() => setNotifDropdownOpen((prev) => !prev)}
-                title="Notificações e Menções de Chat"
-                aria-label="Notificações"
-              >
-                🔔
-                {unreadCount > 0 && (
-                  <span className="notif-badge-pill">{unreadCount > 9 ? '9+' : unreadCount}</span>
-                )}
-              </button>
-
-              {notifDropdownOpen && (
-                <div className="notif-dropdown-menu">
+            <AnimatedDropdown
+              isOpen={notifDropdownOpen}
+              onOpenChange={(open) => {
+                setNotifDropdownOpen(open);
+                if (open) setUserDropdownOpen(false);
+              }}
+              containerClassName="notif-wrapper"
+              trigger={
+                <button
+                  type="button"
+                  className="notif-bell-btn"
+                  onClick={() => {
+                    setNotifDropdownOpen((prev) => {
+                      const next = !prev;
+                      if (next) setUserDropdownOpen(false);
+                      return next;
+                    });
+                  }}
+                  title="Notificações e Menções de Chat"
+                  aria-label="Notificações"
+                  aria-expanded={notifDropdownOpen}
+                  aria-haspopup="menu"
+                >
+                  <span className="header-btn-icon">🔔</span>
+                  {unreadCount > 0 && (
+                    <span className="notif-badge-pill">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                  )}
+                </button>
+              }
+              menu={
+                <div className="notif-dropdown-menu dropdown-animated-panel" role="menu">
                   <div className="notif-header">
                     <span>🔔 Notificações {unreadCount > 0 ? `(${unreadCount})` : ''}</span>
                     {unreadCount > 0 && (
@@ -350,11 +386,20 @@ export default function Header({
                         Sem notificações de momento
                       </div>
                     ) : (
-                      notifications.map((n) => (
+                      notifications.map((n, idx) => (
                         <div
                           key={n.id || n._id}
-                          className={`notif-item ${!n.lida ? 'unread' : ''}`}
+                          className={`notif-item dropdown-stagger-item ${!n.lida ? 'unread' : ''}`}
+                          style={{ '--dropdown-index': Math.min(idx, 6) }}
                           onClick={() => handleNotificationClick(n)}
+                          role="menuitem"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleNotificationClick(n);
+                            }
+                          }}
                         >
                           <div className="notif-item-icon">
                             {n.tipo === 'mencao_chat' ? '💬' : '📢'}
@@ -368,8 +413,8 @@ export default function Header({
                     )}
                   </div>
                 </div>
-              )}
-            </div>
+              }
+            />
 
             {/* Role Badge */}
             <span className={`isp-role-badge isp-role-${roleType}`}>
@@ -377,21 +422,37 @@ export default function Header({
             </span>
 
             {/* User Dropdown */}
-            <div className="header-user-menu" ref={dropdownRef}>
-              <button
-                type="button"
-                className="header-user-btn"
-                onClick={() => setUserDropdownOpen((prev) => !prev)}
-                aria-expanded={userDropdownOpen}
-                aria-label="Menu do utilizador"
-              >
-                <div className="header-avatar">{userInitial}</div>
-                <span className="header-user-name">{user?.nome || 'Utilizador'}</span>
-                <span style={{ fontSize: '0.7rem', opacity: 0.6 }}>▼</span>
-              </button>
-
-              {userDropdownOpen && (
-                <div className="header-dropdown-panel" role="menu">
+            <AnimatedDropdown
+              isOpen={userDropdownOpen}
+              onOpenChange={(open) => {
+                setUserDropdownOpen(open);
+                if (open) setNotifDropdownOpen(false);
+              }}
+              enableHover={true}
+              hoverDelay={170}
+              containerClassName="header-user-menu"
+              trigger={
+                <button
+                  type="button"
+                  className="header-user-btn"
+                  onClick={() => {
+                    setUserDropdownOpen((prev) => {
+                      const next = !prev;
+                      if (next) setNotifDropdownOpen(false);
+                      return next;
+                    });
+                  }}
+                  aria-expanded={userDropdownOpen}
+                  aria-haspopup="menu"
+                  aria-label="Menu do utilizador"
+                >
+                  <div className="header-avatar">{userInitial}</div>
+                  <span className="header-user-name">{user?.nome || 'Utilizador'}</span>
+                  <span className={`dropdown-chevron ${userDropdownOpen ? 'is-open' : ''}`} aria-hidden="true">▼</span>
+                </button>
+              }
+              menu={
+                <div className="header-dropdown-panel dropdown-animated-panel" role="menu">
                   <div className="dropdown-user-header">
                     <div className="dropdown-user-name">{user?.nome || 'Utilizador'}</div>
                     <div className="dropdown-user-email">{user?.email || ''}</div>
@@ -399,7 +460,8 @@ export default function Header({
 
                   <Link
                     to="/profile"
-                    className="dropdown-item"
+                    className="dropdown-item dropdown-stagger-item"
+                    style={{ '--dropdown-index': 0 }}
                     onClick={() => setUserDropdownOpen(false)}
                     role="menuitem"
                   >
@@ -409,7 +471,8 @@ export default function Header({
 
                   <Link
                     to={isIfoptec ? '/ifoptec/dashboard' : '/dashboard'}
-                    className="dropdown-item"
+                    className="dropdown-item dropdown-stagger-item"
+                    style={{ '--dropdown-index': 1 }}
                     onClick={() => setUserDropdownOpen(false)}
                     role="menuitem"
                   >
@@ -419,7 +482,8 @@ export default function Header({
 
                   <Link
                     to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
-                    className="dropdown-item"
+                    className="dropdown-item dropdown-stagger-item"
+                    style={{ '--dropdown-index': 2 }}
                     onClick={() => setUserDropdownOpen(false)}
                     role="menuitem"
                   >
@@ -431,10 +495,10 @@ export default function Header({
                     <>
                       <Link
                         to="/dashboard/pre-inscricoes"
-                        className="dropdown-item"
+                        className="dropdown-item dropdown-stagger-item"
                         onClick={() => setUserDropdownOpen(false)}
                         role="menuitem"
-                        style={{ color: '#0055a4', fontWeight: 600 }}
+                        style={{ '--dropdown-index': 3, color: '#0055a4', fontWeight: 600 }}
                       >
                         <span>📋</span>
                         <span>Pré-Inscrições 2027</span>
@@ -442,10 +506,10 @@ export default function Header({
 
                       <Link
                         to="/dashboard/users-list"
-                        className="dropdown-item"
+                        className="dropdown-item dropdown-stagger-item"
                         onClick={() => setUserDropdownOpen(false)}
                         role="menuitem"
-                        style={{ color: '#1d4ed8', fontWeight: 600 }}
+                        style={{ '--dropdown-index': 4, color: '#1d4ed8', fontWeight: 600 }}
                       >
                         <span>👥</span>
                         <span>Gestão de Utilizadores</span>
@@ -455,7 +519,8 @@ export default function Header({
 
                   <button
                     type="button"
-                    className="dropdown-item dropdown-item-danger"
+                    className="dropdown-item dropdown-item-danger dropdown-stagger-item"
+                    style={{ '--dropdown-index': isAdmin ? 5 : 3 }}
                     onClick={handleLogout}
                     role="menuitem"
                   >
@@ -463,25 +528,31 @@ export default function Header({
                     <span>Terminar Sessão</span>
                   </button>
                 </div>
-              )}
-            </div>
+              }
+            />
           </>
         ) : (
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-            <Link
+            <MagneticButton
+              as={Link}
               to={isIfoptec ? '/ifoptec/auth/login' : '/auth/login'}
               className="btn btn-secondary btn-sm"
               style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
+              strength={0.2}
+              maxOffset={5}
             >
               Entrar
-            </Link>
-            <Link
+            </MagneticButton>
+            <MagneticButton
+              as={Link}
               to={isIfoptec ? '/ifoptec/auth/register' : '/auth/register'}
               className="btn btn-primary btn-sm"
               style={{ padding: '0.45rem 0.95rem', fontSize: '0.85rem', width: 'auto', whiteSpace: 'nowrap' }}
+              strength={0.2}
+              maxOffset={5}
             >
               Registar
-            </Link>
+            </MagneticButton>
           </div>
         )}
       </div>

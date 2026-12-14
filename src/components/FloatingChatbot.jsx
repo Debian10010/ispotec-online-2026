@@ -2,10 +2,12 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { chatbotService, askGroqDirect } from '../services/chatbotService';
+import { useMagneticEffect } from './MotionPrimitives';
 
 export default function FloatingChatbot() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const chatbotBtnMagneticRef = useMagneticEffect({ strength: 0.28, maxOffset: 8, scale: 1.08 });
   const [isOpen, setIsOpen] = useState(false);
   const [showCallout, setShowCallout] = useState(true);
   const [messages, setMessages] = useState([
@@ -101,8 +103,8 @@ export default function FloatingChatbot() {
         /* Callout / Balão de convite logo ao entrar no sistema */
         .chatbot-callout {
           position: fixed;
-          bottom: 82px;
-          right: 24px;
+          bottom: 84px;
+          right: 82px;
           background: #ffffff;
           color: #1e293b;
           padding: 0.55rem 0.95rem;
@@ -127,7 +129,7 @@ export default function FloatingChatbot() {
           content: '';
           position: absolute;
           bottom: -7px;
-          right: 80px;
+          right: 20px;
           width: 12px;
           height: 12px;
           background: #ffffff;
@@ -185,8 +187,8 @@ export default function FloatingChatbot() {
         /* Botão Flutuante ao Lado do WhatsApp */
         .floating-chatbot-btn {
           position: fixed;
-          bottom: 24px;
-          right: 84px;
+          bottom: 22px;
+          right: 82px;
           background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
           color: white;
           width: 48px;
@@ -199,14 +201,12 @@ export default function FloatingChatbot() {
           font-size: 1.35rem;
           box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
           z-index: 999;
-          transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
           border: none;
           cursor: pointer;
         }
 
         .floating-chatbot-btn:hover {
-          transform: scale(1.1);
-          box-shadow: 0 6px 20px rgba(99, 102, 241, 0.55);
+          box-shadow: 0 8px 22px rgba(99, 102, 241, 0.55);
         }
 
         .floating-chatbot-btn .ai-badge {
@@ -493,17 +493,17 @@ export default function FloatingChatbot() {
 
         @media (max-width: 768px) {
           .floating-chatbot-btn {
-            bottom: 18px;
-            right: 70px;
+            bottom: 20px;
+            right: 72px;
             width: 44px;
             height: 44px;
             font-size: 1.25rem;
           }
           .chatbot-callout {
-            bottom: 70px;
-            right: 12px;
+            bottom: 76px;
+            right: 72px;
             left: auto;
-            max-width: calc(100vw - 24px);
+            max-width: calc(100vw - 84px);
             font-size: 0.78rem;
             padding: 0.45rem 0.75rem;
           }
@@ -546,8 +546,9 @@ export default function FloatingChatbot() {
 
       {/* Botão Flutuante ao lado do WhatsApp */}
       <button
+        ref={chatbotBtnMagneticRef}
         type="button"
-        className="floating-chatbot-btn"
+        className="floating-chatbot-btn magnetic-btn"
         onClick={() => setIsOpen(prev => !prev)}
         title="Assistente Pedagógico — Abrir o assistente"
         aria-label="Abrir Assistente Pedagógico"

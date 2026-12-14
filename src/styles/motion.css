@@ -1,0 +1,711 @@
+/* ==========================================================================
+   ISPOTEC Motion Design System
+   Shared timing tokens, GPU-composited transitions, accessibility guards
+   ========================================================================== */
+
+:root {
+  /* Motion Durations */
+  --motion-duration-instant: 120ms;
+  --motion-duration-fast: 200ms;
+  --motion-duration-base: 340ms;
+  --motion-duration-slow: 560ms;
+  --motion-duration-reveal: 680ms;
+
+  /* Motion Easing Curves */
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-spring: cubic-bezier(0.22, 1.28, 0.36, 1);
+  --motion-ease-glass: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Motion Distances */
+  --motion-distance-xs: 10px;
+  --motion-distance-sm: 18px;
+  --motion-distance-md: 28px;
+}
+
+/* ==========================================================================
+   1. SCROLL PROGRESS BAR (Top Fixed Progress)
+   ========================================================================== */
+
+.scroll-progress-track {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: rgba(15, 23, 42, 0.08);
+  z-index: 1250;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.scroll-progress-bar {
+  width: 100%;
+  height: 100%;
+  transform-origin: 0% 50%;
+  transform: scaleX(0);
+  background: linear-gradient(90deg, #0055a4 0%, #2563eb 55%, #10b981 100%);
+  box-shadow: 0 0 10px rgba(37, 99, 235, 0.45);
+  will-change: transform;
+  transition: transform 80ms linear;
+}
+
+/* ==========================================================================
+   2. GLASSMORPHISM STICKY NAVIGATION HEADER
+   ========================================================================== */
+
+/* Keep sticky header working across viewports */
+.app-main-wrapper {
+  overflow-x: clip !important;
+}
+
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(8px) saturate(140%);
+  -webkit-backdrop-filter: blur(8px) saturate(140%);
+  border-bottom: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.03) !important;
+  transition:
+    background-color var(--motion-duration-base) var(--motion-ease-glass),
+    backdrop-filter var(--motion-duration-base) var(--motion-ease-glass),
+    border-color var(--motion-duration-base) var(--motion-ease-glass),
+    box-shadow var(--motion-duration-base) var(--motion-ease-glass);
+}
+
+.app-header.is-scrolled {
+  background: rgba(255, 255, 255, 0.9) !important;
+  backdrop-filter: blur(18px) saturate(185%);
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  border-bottom-color: rgba(203, 213, 225, 0.9) !important;
+  box-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.12) !important;
+}
+
+.header-breadcrumb a {
+  position: relative;
+  color: var(--isp-slate-700, #334155);
+}
+
+.header-breadcrumb a::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  width: 100%;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--isp-blue-600, #2563eb);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.header-breadcrumb a:hover::after,
+.header-breadcrumb a:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.header-contact-btn,
+.header-chat-btn,
+.header-user-btn,
+.header-toggle-btn,
+.notif-bell-btn {
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-out),
+    background-color var(--motion-duration-fast) var(--motion-ease-glass),
+    border-color var(--motion-duration-fast) var(--motion-ease-glass),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-glass);
+}
+
+.header-contact-btn:hover .header-btn-icon,
+.header-chat-btn:hover .header-btn-icon,
+.notif-bell-btn:hover .header-btn-icon {
+  transform: scale(1.14) rotate(-6deg);
+}
+
+.header-btn-icon {
+  display: inline-flex;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-spring);
+}
+
+.header-contact-btn:active,
+.header-chat-btn:active,
+.header-user-btn:active,
+.header-toggle-btn:active,
+.notif-bell-btn:active {
+  transform: scale(0.96);
+}
+
+/* Ensure notification bell always has accessible contrast over light/glass header */
+.app-header .notif-bell-btn {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  color: #0f172a;
+}
+
+.app-header .notif-bell-btn:hover {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.14);
+}
+
+.app-header .notif-bell-btn[aria-expanded="true"] {
+  background: #dbeafe;
+  border-color: #3b82f6;
+}
+
+/* ==========================================================================
+   3. ANIMATED DROPDOWNS
+   ========================================================================== */
+
+.dropdown-chevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  opacity: 0.72;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+  will-change: transform;
+}
+
+.dropdown-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.dropdown-animated-panel {
+  transform-origin: top right;
+  animation: ispDropdownReveal var(--motion-duration-fast) var(--motion-ease-out) both;
+  will-change: transform, opacity;
+}
+
+@keyframes ispDropdownReveal {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dropdown-animated-panel .dropdown-item,
+.dropdown-animated-panel .notif-item {
+  transition:
+    background-color var(--motion-duration-instant) var(--motion-ease-glass),
+    color var(--motion-duration-instant) var(--motion-ease-glass),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.dropdown-animated-panel .dropdown-item:hover,
+.dropdown-animated-panel .dropdown-item:focus-visible,
+.dropdown-animated-panel .notif-item:hover,
+.dropdown-animated-panel .notif-item:focus-visible {
+  transform: translateX(3px);
+}
+
+.dropdown-stagger-item {
+  opacity: 0;
+  transform: translateY(-4px);
+  animation: ispDropdownItemStagger 240ms var(--motion-ease-out) forwards;
+  animation-delay: calc(var(--dropdown-index, 0) * 32ms);
+}
+
+@keyframes ispDropdownItemStagger {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 480px) {
+  .header-dropdown-panel.dropdown-animated-panel {
+    width: min(260px, calc(100vw - 24px));
+    right: -4px;
+  }
+  .notif-dropdown-menu.dropdown-animated-panel {
+    width: min(330px, calc(100vw - 24px));
+    right: -44px;
+  }
+}
+
+/* ==========================================================================
+   4. SCROLL REVEAL SYSTEM (IntersectionObserver driven)
+   ========================================================================== */
+
+[data-reveal] {
+  transition:
+    opacity var(--motion-duration-reveal) var(--motion-ease-out),
+    transform var(--motion-duration-reveal) var(--motion-ease-out),
+    filter var(--motion-duration-reveal) var(--motion-ease-out),
+    clip-path var(--motion-duration-slow) var(--motion-ease-out);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+/* Fade Up */
+[data-reveal="fade-up"]:not(.is-visible) {
+  opacity: 0;
+  transform: translate3d(0, var(--motion-distance-md), 0);
+}
+
+/* Fade Down */
+[data-reveal="fade-down"]:not(.is-visible) {
+  opacity: 0;
+  transform: translate3d(0, calc(-1 * var(--motion-distance-md)), 0);
+}
+
+/* Fade Left (enters from left -> slides right) */
+[data-reveal="fade-left"]:not(.is-visible) {
+  opacity: 0;
+  transform: translate3d(calc(-1 * var(--motion-distance-md)), 0, 0);
+}
+
+/* Fade Right (enters from right -> slides left) */
+[data-reveal="fade-right"]:not(.is-visible) {
+  opacity: 0;
+  transform: translate3d(var(--motion-distance-md), 0, 0);
+}
+
+/* Zoom In */
+[data-reveal="zoom-in"]:not(.is-visible) {
+  opacity: 0;
+  transform: scale(0.92);
+}
+
+/* Zoom Out */
+[data-reveal="zoom-out"]:not(.is-visible) {
+  opacity: 0;
+  transform: scale(1.07);
+}
+
+/* Blur Reveal */
+[data-reveal="blur-reveal"]:not(.is-visible) {
+  opacity: 0;
+  filter: blur(10px);
+  transform: translate3d(0, var(--motion-distance-xs), 0);
+}
+
+/* Clip Reveal (for images & showcase containers) */
+[data-reveal="clip-reveal"]:not(.is-visible) {
+  opacity: 0.15;
+  clip-path: inset(0 0 100% 0 round 12px);
+  transform: scale(1.04);
+}
+
+/* Visible state across all variants */
+[data-reveal].is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  filter: blur(0);
+  clip-path: inset(0 0 0 0 round 12px);
+}
+
+/* Clip reveal resets clip-path cleanly */
+[data-reveal="clip-reveal"].is-visible {
+  clip-path: inset(0 0 0 0);
+}
+
+/* Stagger Reveal (container reveals direct children sequentially) */
+[data-reveal="stagger-reveal"] > * {
+  transition:
+    opacity var(--motion-duration-slow) var(--motion-ease-out),
+    transform var(--motion-duration-slow) var(--motion-ease-out);
+  will-change: opacity, transform;
+}
+
+[data-reveal="stagger-reveal"]:not(.is-visible) > * {
+  opacity: 0;
+  transform: translate3d(0, var(--motion-distance-sm), 0) scale(0.98);
+}
+
+[data-reveal="stagger-reveal"].is-visible > * {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(1) { transition-delay: 0ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(2) { transition-delay: 65ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(3) { transition-delay: 130ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(4) { transition-delay: 195ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(5) { transition-delay: 260ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(6) { transition-delay: 325ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(7) { transition-delay: 385ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(8) { transition-delay: 440ms; }
+[data-reveal="stagger-reveal"].is-visible > *:nth-child(n+9) { transition-delay: 490ms; }
+
+/* Text Reveal (word-by-word progressive reveal) */
+.text-reveal-word-wrap {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: bottom;
+}
+
+.text-reveal-word {
+  display: inline-block;
+  transform: translate3d(0, 108%, 0);
+  opacity: 0;
+  transition:
+    transform var(--motion-duration-slow) var(--motion-ease-out),
+    opacity var(--motion-duration-base) var(--motion-ease-out);
+  transition-delay: calc(var(--word-index, 0) * 45ms + var(--reveal-delay, 0ms));
+  will-change: transform, opacity;
+}
+
+[data-reveal="text-reveal"].is-visible .text-reveal-word,
+.text-reveal-root.is-visible .text-reveal-word {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+
+/* ==========================================================================
+   5. MAGNETIC BUTTONS
+   ========================================================================== */
+
+.magnetic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(var(--mag-scale, 1));
+  transition:
+    transform 320ms var(--motion-ease-spring),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-glass),
+    background-color var(--motion-duration-fast) var(--motion-ease-glass),
+    border-color var(--motion-duration-fast) var(--motion-ease-glass);
+  will-change: transform;
+}
+
+.magnetic-btn.is-magnetized {
+  transition:
+    transform 95ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-glass);
+}
+
+/* Automatically disable cursor magnetism on touch / coarse-pointer devices */
+@media (hover: none), (pointer: coarse) {
+  .magnetic-btn {
+    transform: none !important;
+  }
+}
+
+/* ==========================================================================
+   6. PAGE TRANSITIONS (Route Transitions)
+   ========================================================================== */
+
+.page-transition-stage {
+  animation: ispPageEnter var(--motion-duration-base) var(--motion-ease-out) both;
+  will-change: opacity, transform;
+}
+
+@keyframes ispPageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+    clip-path: inset(0 0 3% 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* ==========================================================================
+   7. LIGHTBOX VIEWER
+   ========================================================================== */
+
+.isp-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(7, 17, 31, 0.92);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1rem 1.25rem;
+  animation: ispLightboxFade var(--motion-duration-fast) var(--motion-ease-out) both;
+  touch-action: pan-y;
+}
+
+@keyframes ispLightboxFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.isp-lightbox-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: #f8fafc;
+  z-index: 2;
+}
+
+.isp-lightbox-counter {
+  font-size: 0.88rem;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  color: #e2e8f0;
+}
+
+.isp-lightbox-close {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 1.25rem;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-spring), background-color var(--motion-duration-fast);
+}
+
+.isp-lightbox-close:hover,
+.isp-lightbox-close:focus-visible {
+  background: rgba(239, 68, 68, 0.85);
+  transform: scale(1.08) rotate(90deg);
+  outline: none;
+}
+
+.isp-lightbox-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 3.5rem;
+  animation: ispLightboxZoom var(--motion-duration-base) var(--motion-ease-out) both;
+}
+
+@keyframes ispLightboxZoom {
+  from {
+    opacity: 0;
+    transform: scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.isp-lightbox-img {
+  max-width: min(92vw, 1180px);
+  max-height: 76vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  user-select: none;
+}
+
+.isp-lightbox-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-spring), background-color var(--motion-duration-fast);
+  z-index: 3;
+}
+
+.isp-lightbox-nav:hover,
+.isp-lightbox-nav:focus-visible {
+  background: #2563eb;
+  transform: translateY(-50%) scale(1.1);
+  outline: none;
+}
+
+.isp-lightbox-nav.prev { left: 0.5rem; }
+.isp-lightbox-nav.next { right: 0.5rem; }
+
+.isp-lightbox-bottom {
+  text-align: center;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  max-width: 720px;
+  margin: 0.35rem auto 0;
+}
+
+.isp-lightbox-thumbs {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: center;
+  overflow-x: auto;
+  padding: 0.5rem 0 0.15rem;
+  max-width: 100%;
+}
+
+.isp-lightbox-thumb-btn {
+  width: 54px;
+  height: 42px;
+  border-radius: 6px;
+  overflow: hidden;
+  padding: 0;
+  border: 2px solid transparent;
+  background: #0f172a;
+  opacity: 0.58;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: opacity var(--motion-duration-fast), transform var(--motion-duration-fast), border-color var(--motion-duration-fast);
+}
+
+.isp-lightbox-thumb-btn.active {
+  border-color: #3b82f6;
+  opacity: 1;
+  transform: scale(1.06);
+}
+
+@media (max-width: 640px) {
+  .isp-lightbox-stage {
+    padding: 0.5rem 0.25rem;
+  }
+  .isp-lightbox-nav {
+    width: 38px;
+    height: 38px;
+    font-size: 0.95rem;
+  }
+  .isp-lightbox-img {
+    max-width: 96vw;
+    max-height: 70vh;
+  }
+}
+
+/* ==========================================================================
+   8. BACK TO TOP BUTTON
+   Aligned above WhatsApp (bottom: 20px, right: 20px) & aside from Chatbot
+   (bottom: 22px, right: 82px) — zero overlap on desktop, tablet & mobile
+   ========================================================================== */
+
+.back-to-top-btn {
+  position: fixed;
+  bottom: 84px;
+  right: 22px;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: linear-gradient(135deg, #0a1e33 0%, #0055a4 100%);
+  color: #ffffff;
+  font-size: 1.15rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 997;
+  box-shadow: 0 8px 22px rgba(0, 85, 164, 0.34);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(0, 14px, 0) scale(0.84);
+  transition:
+    opacity var(--motion-duration-base) var(--motion-ease-out),
+    visibility var(--motion-duration-base) var(--motion-ease-out),
+    transform var(--motion-duration-base) var(--motion-ease-spring),
+    box-shadow var(--motion-duration-fast) var(--motion-ease-glass);
+}
+
+.back-to-top-btn.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(var(--mag-scale, 1));
+}
+
+.back-to-top-btn:hover {
+  box-shadow: 0 12px 26px rgba(0, 85, 164, 0.45);
+}
+
+.back-to-top-btn:hover .back-to-top-arrow {
+  transform: translateY(-2px);
+}
+
+.back-to-top-arrow {
+  display: inline-flex;
+  transition: transform var(--motion-duration-fast) var(--motion-ease-spring);
+}
+
+.back-to-top-btn:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .whatsapp-fixed {
+    position: fixed !important;
+    bottom: 20px !important;
+    right: 16px !important;
+    width: 44px !important;
+    height: 44px !important;
+    font-size: 1.25rem !important;
+  }
+
+  .back-to-top-btn {
+    bottom: 76px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    font-size: 1.05rem;
+  }
+}
+
+/* ==========================================================================
+   9. ACCESSIBILITY: REDUCED MOTION SUPPORT
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .scroll-progress-bar,
+  .app-header,
+  .dropdown-animated-panel,
+  .dropdown-stagger-item,
+  .dropdown-chevron,
+  [data-reveal],
+  [data-reveal="stagger-reveal"] > *,
+  .text-reveal-word,
+  .magnetic-btn,
+  .page-transition-stage,
+  .isp-lightbox-backdrop,
+  .isp-lightbox-stage,
+  .back-to-top-btn {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-reveal],
+  [data-reveal]:not(.is-visible),
+  [data-reveal="stagger-reveal"] > *,
+  [data-reveal="stagger-reveal"]:not(.is-visible) > *,
+  .text-reveal-word,
+  .dropdown-stagger-item {
+    opacity: 1 !important;
+    transform: none !important;
+    filter: none !important;
+    clip-path: none !important;
+  }
+
+  .magnetic-btn {
+    transform: none !important;
+  }
+}

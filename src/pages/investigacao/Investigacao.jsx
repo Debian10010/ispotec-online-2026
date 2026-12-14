@@ -4,6 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { investigacaoService } from '../../services/investigacaoService';
 import { getFileUrl } from '../../services/api';
 import AttachmentDisplay from '../../components/AttachmentDisplay';
+import { useLightbox } from '../../context/LightboxContext';
 
 // ── Shared Empty State ────────────────────────────────────────────────────────
 function EmptyState({ mensagem = "Não existem registos disponíveis.", canAdd, onAdd, btnText = "+ Adicionar Registo" }) {
@@ -89,6 +90,7 @@ const LABS_INSTITUCIONAIS_ISPOTEC = [
 
 export default function Investigacao() {
   const { canAdd, canEdit, canDelete } = useAuth();
+  const { openLightbox } = useLightbox();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedLabId = searchParams.get('lab');
   const [activeTab, setActiveTab] = useState('visao-geral');
@@ -943,13 +945,36 @@ export default function Investigacao() {
                 </div>
                 <h2 className="detail-title">{selectedLab.nome}</h2>
                 {selectedLab.imagem && (
-                  <div style={{ margin: '0.75rem 0', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', maxHeight: '240px' }}>
+                  <div
+                    data-reveal="clip-reveal"
+                    data-reveal-managed="global"
+                    data-reveal-once="true"
+                    style={{ position: 'relative', margin: '0.75rem 0', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', maxHeight: '240px', cursor: 'zoom-in' }}
+                    onClick={() => openLightbox([{ url: selectedLab.imagem, alt: selectedLab.nome, legenda: selectedLab.nome }], 0)}
+                    title="Clique para ampliar imagem do laboratório"
+                  >
                     <img
                       src={selectedLab.imagem}
                       alt={selectedLab.nome}
                       style={{ width: '100%', height: '240px', objectFit: 'cover', display: 'block' }}
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
                     />
+                    <span
+                      style={{
+                        position: 'absolute',
+                        bottom: '8px',
+                        right: '8px',
+                        background: 'rgba(15, 23, 42, 0.78)',
+                        color: '#fff',
+                        fontSize: '0.72rem',
+                        fontWeight: 600,
+                        padding: '3px 9px',
+                        borderRadius: '999px',
+                        pointerEvents: 'none',
+                      }}
+                    >
+                      🔍 Ampliar
+                    </span>
                   </div>
                 )}
                 <p style={{ margin: 0, color: '#475569', fontSize: '0.94rem', lineHeight: 1.6 }}>
@@ -1581,13 +1606,39 @@ export default function Investigacao() {
                       </div>
 
                       {lab.imagem && (
-                        <div style={{ margin: '0.6rem 0', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
+                        <div
+                          data-reveal="clip-reveal"
+                          data-reveal-managed="global"
+                          data-reveal-once="true"
+                          style={{ position: 'relative', margin: '0.6rem 0', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0', background: '#f8fafc', cursor: 'zoom-in' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openLightbox([{ url: lab.imagem, alt: lab.nome, legenda: lab.nome }], 0);
+                          }}
+                          title="Clique para ampliar imagem"
+                        >
                           <img
                             src={lab.imagem}
                             alt={lab.nome}
                             style={{ width: '100%', height: '150px', objectFit: 'cover', display: 'block' }}
                             onError={(e) => { e.currentTarget.style.display = 'none'; }}
                           />
+                          <span
+                            style={{
+                              position: 'absolute',
+                              bottom: '6px',
+                              right: '6px',
+                              background: 'rgba(15, 23, 42, 0.78)',
+                              color: '#fff',
+                              fontSize: '0.7rem',
+                              fontWeight: 600,
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              pointerEvents: 'none',
+                            }}
+                          >
+                            🔍 Ampliar
+                          </span>
                         </div>
                       )}
 

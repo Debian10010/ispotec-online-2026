@@ -10,6 +10,7 @@ import AcademicSearchFilter from '../../components/AcademicSearchFilter';
 import StudentMenuPanel from '../../components/StudentMenuPanel';
 import CollaborativeLearningPanel from '../../components/CollaborativeLearningPanel';
 import StudentEPortfolioPanel from '../../components/StudentEPortfolioPanel';
+import { ScrollReveal, MagneticButton } from '../../components/MotionPrimitives';
 
 export default function Dashboard() {
   const { user, isAdmin, isEstudante } = useAuth();
@@ -231,7 +232,8 @@ export default function Dashboard() {
           }}>
             📅 {todayFormatted}
           </div>
-          <Link
+          <MagneticButton
+            as={Link}
             to={isIfoptec ? '/ifoptec/chat-global' : '/dashboard/chat-global'}
             state={isEstudante ? { chatMode: 'curso', curso: user?.curso || user?.cursos_associados?.[0] || '' } : undefined}
             className="btn btn-primary"
@@ -242,7 +244,7 @@ export default function Dashboard() {
             }}
           >
             {isEstudante ? '👥 Grupo do Curso' : '💬 Abrir Chat Room'}
-          </Link>
+          </MagneticButton>
         </div>
       </div>
 
@@ -250,10 +252,12 @@ export default function Dashboard() {
           1B. PESQUISA ACADÉMICA (IMEDIATAMENTE APÓS CABEÇALHO DO ESTUDANTE)
           ======================================================== */}
       {Boolean(user && isEstudante) && (
-        <AcademicSearchFilter
-          studentContext={studentContext}
-          portfolioItems={studentPortfolioItems}
-        />
+        <ScrollReveal variant="fade-up" repeat={false}>
+          <AcademicSearchFilter
+            studentContext={studentContext}
+            portfolioItems={studentPortfolioItems}
+          />
+        </ScrollReveal>
       )}
 
       {/* ========================================================

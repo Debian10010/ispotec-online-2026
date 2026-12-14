@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CALENDARIO_ANO, CALENDARIO_MESES, DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
+import { ScrollReveal, TextReveal } from '../components/MotionPrimitives';
 
 const TIPO_BADGE = {
   marco: { bg: '#d1fae5', cor: '#065f46', label: 'Marco Académico' },
@@ -221,11 +222,11 @@ export default function CalendarioAcademico() {
         </Link>
 
         {/* Page Header */}
-        <div className="cal-header">
+        <ScrollReveal variant="fade-down" className="cal-header" repeat={false}>
           <div className="cal-header-badge">📅 Documento Oficial</div>
-          <h1>Calendário Académico {CALENDARIO_ANO}</h1>
+          <TextReveal text={`Calendário Académico ${CALENDARIO_ANO}`} as="h1" repeat={false} />
           <p>Instituto Superior Politécnico de Tecnologias (ISPOTEC) — Ano Lectivo {CALENDARIO_ANO}</p>
-        </div>
+        </ScrollReveal>
 
         {/* Filtros */}
         <div className="cal-filtros">

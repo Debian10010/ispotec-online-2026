@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useInstitution } from '../../context/InstitutionContext';
+import { ScrollReveal, TextReveal, MagneticButton } from '../../components/MotionPrimitives';
 import {
   CURSOS_IFOPTEC_CATALOGO,
   REQUISITOS_MATRICULA_IFOPTEC,
@@ -669,45 +670,52 @@ export default function IfoptecHome() {
       {/* Hero Section */}
       <section className="ifoptec-hero">
         <div className="ifoptec-hero-content">
-          <img
-            src="/assets/img/logo-ifoptec.png"
-            alt="IFOPTEC"
-            className="ifoptec-hero-logo"
-          />
+          <ScrollReveal variant="zoom-in" repeat={false}>
+            <img
+              src="/assets/img/logo-ifoptec.png"
+              alt="IFOPTEC"
+              className="ifoptec-hero-logo"
+            />
+          </ScrollReveal>
 
-          <div>
+          <ScrollReveal variant="fade-down" delay={60} repeat={false}>
             <span className="ifoptec-pill-badge">
               🏥 Instituto de Formação Politécnica e de Tecnologias
             </span>
-          </div>
+          </ScrollReveal>
 
-          <h1 className="ifoptec-title">IFOPTEC Online</h1>
-          <p className="ifoptec-subtitle">
-            Formar • Inovar • Transformar — O seu futuro começa aqui!
-          </p>
-          <div className="ifoptec-motto">
-            ⭐ Qualificação Hoje, Mais Oportunidades Amanhã!
-          </div>
+          <TextReveal text="IFOPTEC Online" as="h1" className="ifoptec-title" repeat={false} />
+          <ScrollReveal variant="fade-up" delay={120} repeat={false}>
+            <p className="ifoptec-subtitle">
+              Formar • Inovar • Transformar — O seu futuro começa aqui!
+            </p>
+          </ScrollReveal>
+          <ScrollReveal variant="blur-reveal" delay={180} repeat={false}>
+            <div className="ifoptec-motto">
+              ⭐ Qualificação Hoje, Mais Oportunidades Amanhã!
+            </div>
+          </ScrollReveal>
 
           <div className="ifoptec-hero-actions">
-            <button
+            <MagneticButton
+              as="button"
               type="button"
               onClick={() => handleOpenInscricao(null)}
               className="btn-ifoptec-primary"
             >
               📝 Fazer Inscrição Online
-            </button>
-            <a href="#cursos-section" className="btn-ifoptec-secondary">
+            </MagneticButton>
+            <MagneticButton as="a" href="#cursos-section" className="btn-ifoptec-secondary">
               🎓 Ver Cursos Oferecidos
-            </a>
+            </MagneticButton>
             {!isAuthenticated ? (
-              <Link to="/ifoptec/auth/login" className="btn-ifoptec-secondary">
+              <MagneticButton as={Link} to="/ifoptec/auth/login" className="btn-ifoptec-secondary">
                 🔑 Entrar na Plataforma
-              </Link>
+              </MagneticButton>
             ) : (
-              <Link to="/ifoptec/dashboard" className="btn-ifoptec-secondary">
+              <MagneticButton as={Link} to="/ifoptec/dashboard" className="btn-ifoptec-secondary">
                 📊 Ir para Painel Principal
-              </Link>
+              </MagneticButton>
             )}
           </div>
         </div>
@@ -715,7 +723,7 @@ export default function IfoptecHome() {
 
       {/* Highlights Bar */}
       <div className="ifoptec-highlights-bar">
-        <div className="ifoptec-highlights-grid">
+        <ScrollReveal variant="stagger-reveal" className="ifoptec-highlights-grid">
           <div className="highlight-item">
             <div className="highlight-icon">⏱️</div>
             <div>
@@ -744,18 +752,18 @@ export default function IfoptecHome() {
               <div className="highlight-desc">Garanta a sua vaga sem sair de casa</div>
             </div>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
 
       {/* Cursos Oferecidos Section */}
       <section className="ifoptec-section" id="cursos-section">
-        <div className="section-header-center">
+        <ScrollReveal variant="fade-up" className="section-header-center">
           <span className="section-pill-tag">Formação Profissional</span>
           <h2 className="section-main-title">Cursos Oferecidos no IFOPTEC</h2>
           <p className="section-main-subtitle">
             Cursos com elevado rigor pedagógico, práticas laboratoriais e estágio hospitalar integrado.
           </p>
-        </div>
+        </ScrollReveal>
 
         {/* Filter Tabs */}
         <div className="course-filter-nav">

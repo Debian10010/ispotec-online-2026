@@ -6,10 +6,19 @@ import Header from './Header';
 import Footer from './Footer';
 import ContactsModal from './ContactsModal';
 import FloatingChatbot from './FloatingChatbot';
+import {
+  ScrollProgressBar,
+  BackToTop,
+  PageTransition,
+  useMagneticEffect,
+  useGlobalScrollRevealObserver,
+} from './MotionPrimitives';
 
 export default function Layout({ children }) {
   const location = useLocation();
   const { institution } = useInstitution();
+  const whatsappMagneticRef = useMagneticEffect({ strength: 0.28, maxOffset: 8, scale: 1.08 });
+  useGlobalScrollRevealObserver(location.pathname);
 
   // Desktop sidebar collapse state
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(() => {
@@ -62,6 +71,9 @@ export default function Layout({ children }) {
 
   return (
     <div className={`app-shell ${isSidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
+      {/* Fixed Top Reading Scroll Progress Bar */}
+      <ScrollProgressBar />
+
       {/* Mobile Drawer Backdrop */}
       <div
         className={`sidebar-backdrop ${isMobileOpen ? 'active' : ''}`}
@@ -88,9 +100,11 @@ export default function Layout({ children }) {
           onOpenContacts={handleOpenContacts}
         />
 
-        {/* Page Content */}
+        {/* Page Content with Coordinated Route Transition */}
         <main className="app-page-content" id="main-content">
-          {children}
+          <PageTransition routeKey={location.pathname} hash={location.hash}>
+            {children}
+          </PageTransition>
         </main>
 
         {/* Institutional Footer */}
@@ -103,15 +117,19 @@ export default function Layout({ children }) {
         onClose={handleCloseContacts}
       />
 
+      {/* Floating Back to Top Button */}
+      <BackToTop threshold={300} />
+
       {/* Floating Chatbot Assistant */}
       <FloatingChatbot />
 
       {/* Floating WhatsApp Action */}
       <a
+        ref={whatsappMagneticRef}
         href={`https://api.whatsapp.com/send/?phone=${institution.contacts.whatsapp}&text&type=phone_number&app_absent=0`}
         target="_blank"
         rel="noreferrer"
-        className="whatsapp-fixed"
+        className="whatsapp-fixed magnetic-btn"
         title={`Falar no WhatsApp (${institution.contacts.phones[0]})`}
         aria-label="Contactar via WhatsApp"
       >

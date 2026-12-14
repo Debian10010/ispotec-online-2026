@@ -1,5 +1,6 @@
 import React from 'react';
 import { getFileUrl } from '../services/api';
+import { useLightbox } from '../context/LightboxContext';
 
 /**
  * Checks if a URL or filename represents an image.
@@ -59,16 +60,25 @@ export function getCleanFileName(url, nome) {
  * - Never shows raw route strings.
  */
 export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' }) {
+  const { openLightbox } = useLightbox();
   if (!url) return null;
   const fullUrl = getFileUrl(url);
   const cleanName = getCleanFileName(url, nome);
   const isImage = isImageUrl(url, nome);
   const icon = getFileIcon(url, nome);
 
+  const handleOpenImage = (e) => {
+    if (e) e.preventDefault();
+    openLightbox([{ url: fullUrl, alt: cleanName, legenda: cleanName }], 0);
+  };
+
   if (isImage) {
     return (
       <div style={{ marginTop: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
         <div
+          data-reveal="clip-reveal"
+          data-reveal-managed="global"
+          data-reveal-once="true"
           style={{
             position: 'relative',
             borderRadius: '8px',
@@ -83,16 +93,16 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
         >
           <img
             src={fullUrl}
-            alt="Imagem"
+            alt={cleanName || 'Imagem'}
             style={{
               width: '100%',
               maxHeight: '260px',
               objectFit: 'contain',
               display: 'block',
-              cursor: 'pointer',
-              transition: 'transform 0.2s',
+              cursor: 'zoom-in',
+              transition: 'transform 0.25s ease',
             }}
-            onClick={() => window.open(fullUrl, '_blank')}
+            onClick={handleOpenImage}
             onError={(e) => {
               e.target.style.display = 'none';
               if (e.target.nextSibling) e.target.nextSibling.style.display = 'flex';
@@ -117,24 +127,27 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
             display: 'flex',
             justifyContent: 'flex-end',
             alignItems: 'center',
+            gap: '0.75rem',
           }}
         >
-          <a
-            href={fullUrl}
-            target="_blank"
-            rel="noreferrer"
+          <button
+            type="button"
+            onClick={handleOpenImage}
             style={{
+              background: 'none',
+              border: 'none',
+              padding: 0,
+              cursor: 'pointer',
               fontSize: '0.74rem',
               color: primaryColor,
               fontWeight: 600,
-              textDecoration: 'none',
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.25rem',
             }}
           >
             🔍 Ver em tamanho real ↗
-          </a>
+          </button>
         </div>
       </div>
     );

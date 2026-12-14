@@ -4,10 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { useInstitution } from '../context/InstitutionContext';
 import { DESTAQUES_ACADEMICOS } from '../data/calendarioAcademico2026';
 import { DIGITAL_LAB_CATEGORIES } from './laboratorio/LaboratorioVirtual';
+import { ScrollReveal, TextReveal, MagneticButton } from '../components/MotionPrimitives';
+import { useLightbox } from '../context/LightboxContext';
 
 export default function Home() {
   const { isAuthenticated } = useAuth();
   const { isIfoptec } = useInstitution();
+  const { openLightbox } = useLightbox();
 
   // Se a instituição activa for IFOPTEC, apresentar exclusivamente o portal IFOPTEC
   if (isIfoptec) {
@@ -391,15 +394,31 @@ export default function Home() {
       {/* Hero Section — Identidade Institucional e Informações Académicas */}
       <section className="hero">
         <div className="hero-content">
-          <div className="hero-logo-wrap">
-            <img src="/assets/img/logo-ispotec.png" alt="Logótipo oficial do ISPOTEC" className="hero-logo" />
-          </div>
-          <h1 className="hero-title">ISPOTEC</h1>
+          <ScrollReveal variant="zoom-in" repeat={false}>
+            <div
+              className="hero-logo-wrap"
+              style={{ cursor: 'zoom-in' }}
+              onClick={() =>
+                openLightbox(
+                  [{ url: '/assets/img/logo-ispotec.png', alt: 'Logótipo oficial do ISPOTEC', legenda: 'Instituto Superior Politécnico de Tecnologias — ISPOTEC' }],
+                  0
+                )
+              }
+              title="Clique para ampliar o logótipo"
+            >
+              <img src="/assets/img/logo-ispotec.png" alt="Logótipo oficial do ISPOTEC" className="hero-logo" />
+            </div>
+          </ScrollReveal>
+          <TextReveal text="ISPOTEC" as="h1" className="hero-title" repeat={false} />
           <div className="hero-academic-divider" aria-hidden="true" />
-          <h2 className="hero-academic-title">Informações Académicas — Ano Lectivo 2026</h2>
-          <p className="hero-academic-desc">
-            Calendário Académico Institucional 2026 do Instituto Superior Politécnico de Tecnologias (ISPOTEC).
-          </p>
+          <ScrollReveal variant="fade-up" delay={90} repeat={false}>
+            <h2 className="hero-academic-title">Informações Académicas — Ano Lectivo 2026</h2>
+          </ScrollReveal>
+          <ScrollReveal variant="blur-reveal" delay={160} repeat={false}>
+            <p className="hero-academic-desc">
+              Calendário Académico Institucional 2026 do Instituto Superior Politécnico de Tecnologias (ISPOTEC).
+            </p>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -408,11 +427,11 @@ export default function Home() {
         {/* SECÇÃO: DESTAQUES DO CALENDÁRIO ACADÉMICO 2026                */}
         {/* ============================================================ */}
         <section className="academic-highlights-section">
-          <div className="academic-highlights-header">
+          <ScrollReveal variant="fade-down" className="academic-highlights-header">
             <h3 className="academic-highlights-sub">Marcos Principais do Ano Lectivo 2026</h3>
-          </div>
+          </ScrollReveal>
 
-          <div className="academic-highlights-grid">
+          <ScrollReveal variant="stagger-reveal" className="academic-highlights-grid">
             {DESTAQUES_ACADEMICOS.map((d) => (
               <div
                 key={d.id}
@@ -442,27 +461,25 @@ export default function Home() {
                 </div>
               </div>
             ))}
-          </div>
+          </ScrollReveal>
 
           <div style={{ textAlign: 'center' }}>
-            <Link to="/calendario-academico" className="academic-calendar-cta">
+            <MagneticButton as={Link} to="/calendario-academico" className="academic-calendar-cta">
               📅 Consultar Calendário Académico Completo →
-            </Link>
+            </MagneticButton>
           </div>
         </section>
 
         {/* Core Academic Modules Section (Ensino, Extensão, Investigação, Tecnologia & Inovação, Ambiente Virtual e Aprendizagem) */}
         <section style={{ margin: '0 0 1.25rem 0' }}>
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <h2 className="features-title" style={{ margin: '0 0 0.5rem 0' }}>
-              Módulos Centrais ISPOTEC
-            </h2>
+          <ScrollReveal variant="fade-left" style={{ textAlign: 'center', marginBottom: '2rem' }}>
+            <TextReveal text="Módulos Centrais ISPOTEC" as="h2" className="features-title" style={{ margin: '0 0 0.5rem 0' }} />
             <p className="features-subtitle" style={{ margin: 0 }}>
               Ensino superior de excelência, extensão comunitária, investigação científica, inovação tecnológica e aprendizagem virtual
             </p>
-          </div>
+          </ScrollReveal>
 
-          <div className="enterprise-module-grid">
+          <ScrollReveal variant="stagger-reveal" className="enterprise-module-grid">
             <Link to="/ensino" className="enterprise-module-card">
               <div className="module-card-top">
                 <div className="module-card-icon" style={{ background: '#dbeafe', color: '#1d4ed8' }}>🎓</div>
@@ -527,12 +544,12 @@ export default function Home() {
                 <span>→</span>
               </div>
             </Link>
-          </div>
+          </ScrollReveal>
         </section>
 
         {/* Laboratórios Digitais Section */}
         <section className="digital-labs-section" aria-labelledby="digital-labs-heading">
-          <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
+          <ScrollReveal variant="fade-right" style={{ textAlign: 'center', marginBottom: '2rem' }}>
             <span style={{
               fontSize: '0.78rem',
               fontWeight: '700',
@@ -553,9 +570,9 @@ export default function Home() {
             <p className="features-subtitle" style={{ margin: 0 }}>
               Ambientes virtuais de simulação clínica, anatomia 3D, experimentação científica e realidade virtual
             </p>
-          </div>
+          </ScrollReveal>
 
-          <div className="digital-labs-grid">
+          <ScrollReveal variant="stagger-reveal" className="digital-labs-grid">
             {DIGITAL_LAB_CATEGORIES.flatMap((cat) => cat.platforms).map((lab) => (
               <div key={lab.name} className="digital-lab-card">
                 <div>
@@ -580,15 +597,17 @@ export default function Home() {
                 </a>
               </div>
             ))}
-          </div>
+          </ScrollReveal>
         </section>
 
         {/* Features Section */}
         <section className="features">
-          <h2 className="features-title">Recursos &amp; Ferramentas da Plataforma</h2>
-          <p className="features-subtitle">Tecnologia para potenciar o seu percurso académico</p>
+          <ScrollReveal variant="blur-reveal">
+            <h2 className="features-title">Recursos &amp; Ferramentas da Plataforma</h2>
+            <p className="features-subtitle">Tecnologia para potenciar o seu percurso académico</p>
+          </ScrollReveal>
           
-          <div className="features-grid">
+          <ScrollReveal variant="stagger-reveal" className="features-grid">
             <div className="feature-card">
               <div className="feature-icon blue">👥</div>
               <h3 className="feature-title">Grupos de Estudo</h3>
@@ -624,13 +643,13 @@ export default function Home() {
               <h3 className="feature-title">Encontrar Colegas</h3>
               <p className="feature-desc">Pesquise e conecte-se com estudantes, docentes e especialistas.</p>
             </div>
-          </div>
+          </ScrollReveal>
         </section>
       </div>
 
       {/* Stats Section */}
-      <section className="stats">
-        <div className="stats-grid">
+      <ScrollReveal as="section" variant="zoom-out" className="stats">
+        <ScrollReveal variant="stagger-reveal" className="stats-grid">
           <div className="stat-item">
             <div className="stat-number">100%</div>
             <div className="stat-label">Gratuito</div>
@@ -647,21 +666,21 @@ export default function Home() {
             <div className="stat-number">📱</div>
             <div className="stat-label">Mobile-friendly</div>
           </div>
-        </div>
-      </section>
+        </ScrollReveal>
+      </ScrollReveal>
 
       <div className="container">
         {/* CTA Section */}
         {!isAuthenticated && (
-          <section className="cta">
+          <ScrollReveal as="section" variant="zoom-in" className="cta">
             <h2 className="cta-title">Pronto para começar?</h2>
             <p className="cta-text">Junte-se à comunidade ISPOTEC e potencialize a sua aprendizagem</p>
             <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-              <Link to="/auth/register" className="btn btn-success" style={{ padding: '0.9rem 2.5rem', fontSize: '1rem' }}>
+              <MagneticButton as={Link} to="/auth/register" className="btn btn-success" style={{ padding: '0.9rem 2.5rem', fontSize: '1rem' }}>
                 Criar Conta Grátis
-              </Link>
+              </MagneticButton>
             </div>
-          </section>
+          </ScrollReveal>
         )}
       </div>
     </>

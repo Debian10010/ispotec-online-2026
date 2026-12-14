@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useInstitution } from '../context/InstitutionContext';
+import { ScrollReveal } from './MotionPrimitives';
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
@@ -10,7 +11,7 @@ export default function Footer() {
     <footer>
       <div className="container">
         <div className="footer-content">
-          <div className="footer-grid">
+          <ScrollReveal variant="stagger-reveal" className="footer-grid">
             <div className="footer-column">
               <div className="footer-brand">
                 <strong>{institution.name}</strong>
@@ -145,9 +146,9 @@ export default function Footer() {
                 )}
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
-          <div className="footer-bottom">
+          <ScrollReveal variant="fade-up" className="footer-bottom">
             <div className="footer-bottom-left">
               <p>&copy; {currentYear} {institution.name}. Todos os direitos reservados.</p>
               <div className="footer-location">
@@ -174,7 +175,7 @@ export default function Footer() {
                 </a>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </div>
     </footer>
