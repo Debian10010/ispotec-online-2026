@@ -90,19 +90,11 @@ export default function Home() {
 
         /* Academic Highlights Section */
         .academic-highlights-section {
-            margin: 0 0 2.75rem;
+            margin: 0 0 2.5rem;
         }
         .academic-highlights-header {
             text-align: center;
             margin-bottom: 1.5rem;
-        }
-        .academic-highlights-kicker {
-            font-size: 0.8rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            color: #0055a4;
-            margin: 0 0 0.35rem;
         }
         .academic-highlights-sub {
             font-size: 1.25rem;
@@ -417,7 +409,6 @@ export default function Home() {
         {/* ============================================================ */}
         <section className="academic-highlights-section">
           <div className="academic-highlights-header">
-            <p className="academic-highlights-kicker">Datas Chave</p>
             <h3 className="academic-highlights-sub">Marcos Principais do Ano Lectivo 2026</h3>
           </div>
 
@@ -457,29 +448,12 @@ export default function Home() {
             <Link to="/calendario-academico" className="academic-calendar-cta">
               📅 Consultar Calendário Académico Completo →
             </Link>
-            <p style={{ color: '#64748b', fontSize: '0.8rem', marginTop: '0.6rem', marginBottom: 0 }}>
-              Acesso público · Sem necessidade de autenticação · Organizado por mês e semestre
-            </p>
           </div>
         </section>
 
         {/* Core Academic Modules Section (Ensino, Extensão, Investigação, Tecnologia & Inovação, Ambiente Virtual e Aprendizagem) */}
         <section style={{ margin: '0 0 1.25rem 0' }}>
           <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-            <span style={{
-              fontSize: '0.78rem',
-              fontWeight: '700',
-              textTransform: 'uppercase',
-              letterSpacing: '1px',
-              color: 'var(--isp-blue-600)',
-              background: 'var(--isp-blue-50)',
-              padding: '0.35rem 0.85rem',
-              borderRadius: '20px',
-              display: 'inline-block',
-              marginBottom: '0.5rem'
-            }}>
-              Estrutura Institucional
-            </span>
             <h2 className="features-title" style={{ margin: '0 0 0.5rem 0' }}>
               Módulos Centrais ISPOTEC
             </h2>
