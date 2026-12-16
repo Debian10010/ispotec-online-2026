@@ -76,9 +76,6 @@ export default function AttachmentDisplay({ url, nome, primaryColor = '#0055a4' 
     return (
       <div style={{ marginTop: '0.75rem', paddingTop: '0.5rem', borderTop: '1px solid #f1f5f9' }}>
         <div
-          data-reveal="clip-reveal"
-          data-reveal-managed="global"
-          data-reveal-once="true"
           style={{
             position: 'relative',
             borderRadius: '8px',

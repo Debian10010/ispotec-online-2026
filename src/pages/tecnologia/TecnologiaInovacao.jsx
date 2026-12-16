@@ -66,9 +66,6 @@ function TecGallery({ images, onOpenLightbox }) {
     <div style={{ marginTop: '0.9rem', marginBottom: '0.9rem' }}>
       {/* Main Image Viewport */}
       <div
-        data-reveal="clip-reveal"
-        data-reveal-managed="global"
-        data-reveal-once="true"
         style={{
           position: 'relative',
           borderRadius: '12px',

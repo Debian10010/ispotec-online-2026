@@ -946,9 +946,6 @@ export default function Investigacao() {
                 <h2 className="detail-title">{selectedLab.nome}</h2>
                 {selectedLab.imagem && (
                   <div
-                    data-reveal="clip-reveal"
-                    data-reveal-managed="global"
-                    data-reveal-once="true"
                     style={{ position: 'relative', margin: '0.75rem 0', borderRadius: '10px', overflow: 'hidden', border: '1px solid #e2e8f0', maxHeight: '240px', cursor: 'zoom-in' }}
                     onClick={() => openLightbox([{ url: selectedLab.imagem, alt: selectedLab.nome, legenda: selectedLab.nome }], 0)}
                     title="Clique para ampliar imagem do laboratório"
@@ -1607,9 +1604,6 @@ export default function Investigacao() {
 
                       {lab.imagem && (
                         <div
-                          data-reveal="clip-reveal"
-                          data-reveal-managed="global"
-                          data-reveal-once="true"
                           style={{ position: 'relative', margin: '0.6rem 0', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e2e8f0', background: '#f8fafc', cursor: 'zoom-in' }}
                           onClick={(e) => {
                             e.stopPropagation();
